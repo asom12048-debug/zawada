@@ -9,7 +9,7 @@ type Role = "ADMIN" | "ACCOUNTANT" | "DRIVER" | "RETAILER";
 const roles: Role[] = ["ADMIN", "ACCOUNTANT", "DRIVER", "RETAILER"];
 async function request(path: string, jwtRole: Role | null, databaseRole: Role = "ADMIN") {
   mocks.getToken.mockResolvedValueOnce(jwtRole ? { id: "actor-1", role: jwtRole, credentialVersion: "stamp" } : null);
-  if (jwtRole) mocks.fetch.mockResolvedValueOnce(Response.json({ role: databaseRole }));
+  if (jwtRole) mocks.fetch.mockResolvedValueOnce(Response.json({ role: databaseRole, passwordChangeRequired: false }));
   return middleware(new NextRequest(testRequest(path).url));
 }
 beforeEach(() => {

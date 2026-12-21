@@ -10,12 +10,12 @@ const check = async (path: string, role?: string) => {
   mocks.getToken.mockResolvedValueOnce(role ? { id: "actor-1", role, credentialVersion: "valid-stamp" } : null);
   return middleware(new NextRequest(testRequest(path).url));
 };
-const liveRole = (role: string) => mocks.fetch.mockResolvedValueOnce(Response.json({ role }));
+const liveRole = (role: string) => mocks.fetch.mockResolvedValueOnce(Response.json({ role, passwordChangeRequired: false }));
 beforeEach(() => {
   vi.stubEnv("NEXTAUTH_SECRET", "test-only-nextauth-secret");
   mocks.getToken.mockReset(); mocks.fetch.mockReset();
   vi.stubGlobal("fetch", mocks.fetch);
-  mocks.fetch.mockImplementation(async () => Response.json({ role: "ADMIN" }));
+  mocks.fetch.mockImplementation(async () => Response.json({ role: "ADMIN", passwordChangeRequired: false }));
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 

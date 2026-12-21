@@ -13,6 +13,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
  await requireRole(["ADMIN"]);
  return <HasadWorkspace title="مركز التحكم" brand="حصاد | الإدارة" links={[
   { href: "/admin", label: "لوحة المؤشرات", icon: "home" },
+  { href: "/admin/staff", label: "إدارة الموظفين", icon: "shield" },
   { href: "/accounting", label: "الحسابات والتسويات", icon: "receipt" },
   { href: "/admin/products", label: "الأصناف والعروض", icon: "box" },
   { href: "/admin/campaigns", label: "الحملات المجدولة", icon: "chart" },

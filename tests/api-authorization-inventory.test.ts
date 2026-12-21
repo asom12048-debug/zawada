@@ -11,12 +11,12 @@ function routes(dir: string): string[] {
   });
 }
 const namespaces = new Set([
-  "accountant", "admin", "auth", "catalog-gallery", "catalog-media", "driver", "field-shop-photo", "field-shops",
+  "account", "accountant", "admin", "auth", "catalog-gallery", "catalog-media", "driver", "field-shop-photo", "field-shops",
   "health", "internal", "orders", "products", "public-product-media", "retailer",
 ]);
 const roleProtected = new Set(["accountant", "admin", "driver", "orders", "retailer"]);
 const publicOrInternal = new Set(["auth", "health", "products", "public-product-media", "internal"]);
-const handlerAuthorized = new Set(["catalog-gallery", "catalog-media", "field-shop-photo", "field-shops"]);
+const handlerAuthorized = new Set(["account", "catalog-gallery", "catalog-media", "field-shop-photo", "field-shops"]);
 
 describe("complete API route authorization inventory", () => {
   it("requires every API route to belong to an explicitly reviewed namespace", () => {
@@ -35,8 +35,7 @@ describe("complete API route authorization inventory", () => {
     const legacy = routes(root).filter(path => handlerAuthorized.has(path.split("/")[0]));
     for (const path of legacy) {
       const text = readFileSync(join(root, path), "utf8");
-      // Direct guards or delegated helpers are both valid; a missing guard must be reviewed.
-      expect(text, `${path} lacks an obvious handler-level authorization boundary`).toMatch(/requireRole|loadFieldShopDashboard|loadAgentShopTotals|currentFieldAgent|loadFieldShop|authorize/i);
+      expect(text, `${path} lacks an obvious handler-level authorization boundary`).toMatch(/requireRole|loadFieldShopDashboard|loadAgentShopTotals|currentFieldAgent|loadFieldShop|authorize|getServerSession/i);
     }
   });
 });

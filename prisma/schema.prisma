@@ -41,6 +41,7 @@ model User {
   id String @id @default(cuid())
   email String @unique
   passwordHash String
+  passwordChangeRequired Boolean @default(false)
   name String
   phone String?
   image String?
