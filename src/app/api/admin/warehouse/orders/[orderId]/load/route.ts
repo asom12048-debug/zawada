@@ -26,7 +26,7 @@ export async function POST(request: Request, context: { params: Promise<{ orderI
           const stop = await tx.deliveryStop.findUnique({ where: { orderId }, select: { runId: true, run: { select: { driverId: true, warehouseId: true } } } });
           if (!stop || stop.run.driverId !== input.driverId || stop.run.warehouseId !== input.warehouseId) throw new HttpError(409, "WAREHOUSE_LOAD_ASSIGNMENT_CONFLICT");
           try {
-            await assertWarehouseOperationReplay(tx, { operation: 'LOAD', orderId, runId: stop.runId, actorId: session.user.id, idempotencyKey: input.idempotencyKey, allocationCount: fulfillment.allocations.length });
+            await assertWarehouseOperationReplay(tx, { operation: "LOAD", orderId, runId: stop.runId, actorId: session.user.id, idempotencyKey: input.idempotencyKey, allocationCount: fulfillment.allocations.length });
           } catch { throw new HttpError(409, "LOAD_IDEMPOTENCY_CONFLICT"); }
           return { fulfillment: { id: fulfillment.id, status: fulfillment.status }, runId: stop.runId, replayed: true };
         }
@@ -64,8 +64,23 @@ export async function POST(request: Request, context: { params: Promise<{ orderI
         return { fulfillment: { id: fulfillment.id, status: "LOADED" as const }, runId: run.id, replayed: false };
       }, { isolationLevel: "Serializable" }));
     } catch (error) {
-      if (isPrismaCode(error, "P2034")) throw new HttpError(409, "WAREHOUSE_LOAD_CONFLICT_RETRY");
-      throw error;
+      // A concurrent identical request may commit while this transaction loses
+      // serialization or a unique constraint race. Re-read committed evidence;
+      // never treat a conflicting key, actor, driver or warehouse as a replay.
+      if (isPrismaCode(error, "P2034") || isPrismaCode(error, "P2002")) {
+        const replay = await prisma.$transaction(async tx => {
+          const fulfillment = await tx.orderFulfillment.findUnique({ where: { orderId }, select: { id: true, status: true, warehouseId: true, allocations: { select: { id: true } } } });
+          if (!fulfillment || fulfillment.status !== "LOADED" || fulfillment.warehouseId !== input.warehouseId) return null;
+          const stop = await tx.deliveryStop.findUnique({ where: { orderId }, select: { runId: true, run: { select: { driverId: true, warehouseId: true } } } });
+          if (!stop || stop.run.driverId !== input.driverId || stop.run.warehouseId !== input.warehouseId) return null;
+          try {
+            await assertWarehouseOperationReplay(tx, { operation: "LOAD", orderId, runId: stop.runId, actorId: session.user.id, idempotencyKey: input.idempotencyKey, allocationCount: fulfillment.allocations.length });
+          } catch { return null; }
+          return { fulfillment: { id: fulfillment.id, status: "LOADED" as const }, runId: stop.runId, replayed: true };
+        }, { isolationLevel: "ReadCommitted" });
+        if (replay) result = replay;
+        else throw new HttpError(409, "WAREHOUSE_LOAD_CONFLICT_RETRY");
+      } else throw error;
     }
     return apiSuccess({ id: result.fulfillment.id, status: result.fulfillment.status, runId: result.runId, replayed: result.replayed }, { request });
   } catch (error) { return apiError(error, request); }
