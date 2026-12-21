@@ -13,6 +13,7 @@ enum UserRole {
   ACCOUNTANT
   ADMIN
 }
+
 enum OrderStatus {
   PENDING_PROCUREMENT
   LOADED_ON_VEHICLE
@@ -20,14 +21,17 @@ enum OrderStatus {
   DELIVERED_CREDIT
   POSTPONED_CLOSED
 }
+
 enum CashbackType {
   EARNED
   REDEEMED
 }
+
 enum ShiftStatus {
   OPEN
   ZEROED_OUT
 }
+
 enum CashTransactionType {
   SHIFT_OPENING
   ATM_DEPOSIT
@@ -41,6 +45,7 @@ model User {
   id String @id @default(cuid())
   email String @unique
   passwordHash String
+  passwordChangeRequired Boolean @default(false)
   name String
   phone String?
   image String?
@@ -215,68 +220,13 @@ model CashAlert {
 }
 
 // --- OPERATIONS DOMAINS (generated; do not edit below) ---
-enum WarehouseStatus {
-  ACTIVE
-  INACTIVE
-}
-
-enum LocationType {
-  RECEIVING
-  STORAGE
-  PICKING
-  STAGING
-  QUARANTINE
-  DAMAGED
-}
-
-enum StockBucket {
-  AVAILABLE
-  RESERVED
-  PICKED
-  LOADED
-  QUARANTINE
-  DAMAGED
-}
-
-enum StockMovementType {
-  PURCHASE_RECEIPT
-  RESERVATION
-  RESERVATION_RELEASE
-  PICK
-  LOAD
-  DELIVERY
-  DELIVERY_RETURN
-  CUSTOMER_RETURN
-  DAMAGE
-  EXPIRY
-  TRANSFER_OUT
-  TRANSFER_IN
-  ADJUSTMENT_IN
-  ADJUSTMENT_OUT
-}
-
-enum PurchaseOrderStatus {
-  DRAFT
-  APPROVED
-  PARTIALLY_RECEIVED
-  RECEIVED
-  CANCELLED
-}
-
-enum GoodsReceiptStatus {
-  DRAFT
-  POSTED
-  REVERSED
-}
-
-enum CountStatus {
-  DRAFT
-  IN_PROGRESS
-  REVIEW
-  POSTED
-  CANCELLED
-}
-
+enum WarehouseStatus { ACTIVE INACTIVE }
+enum LocationType { RECEIVING STORAGE PICKING STAGING QUARANTINE DAMAGED }
+enum StockBucket { AVAILABLE RESERVED PICKED LOADED QUARANTINE DAMAGED }
+enum StockMovementType { PURCHASE_RECEIPT RESERVATION RESERVATION_RELEASE PICK LOAD DELIVERY DELIVERY_RETURN CUSTOMER_RETURN DAMAGE EXPIRY TRANSFER_OUT TRANSFER_IN ADJUSTMENT_IN ADJUSTMENT_OUT }
+enum PurchaseOrderStatus { DRAFT APPROVED PARTIALLY_RECEIVED RECEIVED CANCELLED }
+enum GoodsReceiptStatus { DRAFT POSTED REVERSED }
+enum CountStatus { DRAFT IN_PROGRESS REVIEW POSTED CANCELLED }
 model Warehouse {
   fulfillments OrderFulfillment[]
   deliveryRuns DeliveryRun[]
@@ -297,7 +247,6 @@ model Warehouse {
   updatedAt DateTime @updatedAt
   @@index([city, status])
 }
-
 model WarehouseLocation {
   fulfillmentAllocations FulfillmentAllocation[]
   id String @id @default(cuid())
@@ -315,7 +264,6 @@ model WarehouseLocation {
   @@unique([warehouseId, code])
   @@index([warehouseId, type, isActive])
 }
-
 model ProductUnit {
   id String @id @default(cuid())
   productId String
@@ -331,7 +279,6 @@ model ProductUnit {
   @@unique([productId, code])
   @@index([productId, isSaleUnit])
 }
-
 model InventoryLot {
   fulfillmentAllocations FulfillmentAllocation[]
   id String @id @default(cuid())
@@ -354,7 +301,6 @@ model InventoryLot {
   @@index([productId, expiresAt])
   @@index([warehouseId, isBlocked])
 }
-
 model StockBalance {
   id String @id @default(cuid())
   warehouseId String
@@ -373,7 +319,6 @@ model StockBalance {
   @@index([warehouseId, productId, bucket])
   @@index([productId, quantity])
 }
-
 model StockMovement {
   id String @id @default(cuid())
   warehouseId String
@@ -399,7 +344,6 @@ model StockMovement {
   @@index([productId, createdAt])
   @@index([referenceType, referenceId])
 }
-
 model PurchaseOrder {
   id String @id @default(cuid())
   number String @unique
@@ -420,7 +364,6 @@ model PurchaseOrder {
   @@index([supplierId, status])
   @@index([warehouseId, expectedAt])
 }
-
 model PurchaseOrderItem {
   id String @id @default(cuid())
   purchaseOrderId String
@@ -432,7 +375,6 @@ model PurchaseOrderItem {
   unitCost Decimal @db.Decimal(14,4)
   @@unique([purchaseOrderId, productId])
 }
-
 model GoodsReceipt {
   id String @id @default(cuid())
   number String @unique
@@ -454,7 +396,6 @@ model GoodsReceipt {
   @@unique([purchaseOrderId, supplierDocumentNumber])
   @@index([warehouseId, status, createdAt])
 }
-
 model GoodsReceiptItem {
   id String @id @default(cuid())
   receiptId String
@@ -469,7 +410,6 @@ model GoodsReceiptItem {
   unitCost Decimal @db.Decimal(14,4)
   @@index([receiptId, productId])
 }
-
 model CycleCount {
   id String @id @default(cuid())
   number String @unique
@@ -483,12 +423,10 @@ model CycleCount {
   reviewedById String?
   postedById String?
   startedAt DateTime?
-  postedAt DateTime?
-  createdAt DateTime @default(now())
+  postedAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([warehouseId, status, createdAt])
 }
-
 model CycleCountLine {
   id String @id @default(cuid())
   cycleCountId String
@@ -509,17 +447,7 @@ model CycleCountLine {
   @@unique([cycleCountId, locationId, productId, lotId])
   @@index([cycleCountId, variance])
 }
-
-enum FulfillmentStatus {
-  PENDING
-  RESERVED
-  PICKING
-  PICKED
-  LOADED
-  DELIVERED
-  CANCELLED
-}
-
+enum FulfillmentStatus { PENDING RESERVED PICKING PICKED LOADED DELIVERED CANCELLED }
 model OrderFulfillment {
   id String @id @default(cuid())
   orderId String @unique
@@ -536,7 +464,6 @@ model OrderFulfillment {
   updatedAt DateTime @updatedAt
   @@index([warehouseId, status, createdAt])
 }
-
 model FulfillmentAllocation {
   id String @id @default(cuid())
   fulfillmentId String
@@ -556,23 +483,8 @@ model FulfillmentAllocation {
   @@unique([fulfillmentId, orderItemId, locationId, lotId])
   @@index([fulfillmentId, productId])
 }
-
-enum DeliveryStatus {
-  PLANNED
-  LOADED
-  OUT_FOR_DELIVERY
-  DELIVERED
-  PARTIALLY_DELIVERED
-  FAILED
-  CLOSED
-}
-
-enum PaymentMethod {
-  CASH
-  BANK_TRANSFER
-  CREDIT
-}
-
+enum DeliveryStatus { PLANNED LOADED OUT_FOR_DELIVERY DELIVERED PARTIALLY_DELIVERED FAILED CLOSED }
+enum PaymentMethod { CASH BANK_TRANSFER CREDIT }
 model DeliveryRun {
   id String @id @default(cuid())
   number String @unique
@@ -591,7 +503,6 @@ model DeliveryRun {
   @@index([warehouseId, status, createdAt])
   @@index([driverId, status])
 }
-
 model DeliveryStop {
   id String @id @default(cuid())
   runId String
@@ -616,7 +527,6 @@ model DeliveryStop {
   @@unique([runId, sequence])
   @@index([runId, status])
 }
-
 model DeliveryItem {
   id String @id @default(cuid())
   stopId String
