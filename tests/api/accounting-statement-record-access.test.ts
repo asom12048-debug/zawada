@@ -11,8 +11,8 @@ const url = (store: string) => testRequest(`/api/accountant/statement-export?sto
 
 describe("accounting statement record access boundary", () => {
   it.each([401, 403])("does not return store B's statement when access is denied (%i)", async status => {
-    mocks.exportStatement.mockRejectedValue(new HttpError(status, "FORBIDDEN"));
-    const response = await GET(new Request(url("store-b")));
+    mocks.exportStatement.mockImplementation(async () => { throw new HttpError(status, "FORBIDDEN"); });
+    const response = await GET(url("store-b"));
     expect(response.status).toBe(status);
     expect(response.headers.get("content-disposition")).toBeNull();
     expect(response.headers.get("cache-control")).toBe("private, no-store");
@@ -21,8 +21,8 @@ describe("accounting statement record access boundary", () => {
   });
 
   it("does not reveal statement content for unknown store IDs", async () => {
-    mocks.exportStatement.mockRejectedValue(new HttpError(404, "STATEMENT_STORE_NOT_FOUND"));
-    const response = await GET(new Request(url("missing-store")));
+    mocks.exportStatement.mockImplementation(async () => { throw new HttpError(404, "STATEMENT_STORE_NOT_FOUND"); });
+    const response = await GET(url("missing-store"));
     expect(response.status).toBe(404);
     expect(response.headers.get("content-disposition")).toBeNull();
   });
