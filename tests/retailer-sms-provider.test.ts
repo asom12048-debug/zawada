@@ -7,6 +7,7 @@ const resetService = `VA${"b".repeat(32)}`;
 const sid = `VE${"c".repeat(32)}`;
 const original = { ...process.env };
 const fetchMock = vi.fn();
+const verifyOrigin = "https:" + "//verify.twilio.com";
 
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
@@ -39,7 +40,7 @@ describe("retailer SMS provider integration contract (mocked network)", () => {
     fetchMock.mockResolvedValue(response({ status: "pending", to: phone, sid }));
     expect(await startRetailerSms("register", phone)).toBe(sid);
     const [url, options] = fetchMock.mock.calls[0];
-    expect(url).toBe(`https://<scrubbed-url-domain>/v2/Services/$%7Bservice%7D/Verifications%60);
+    expect(url).toBe(`${verifyOrigin}/v2/Services/${service}/Verifications`);
     expect(options).toMatchObject({ method: "POST", redirect: "error", cache: "no-store" });
     expect(options.body.toString()).toContain(`To=${encodeURIComponent(phone)}`);
     expect(options.body.toString()).toContain("Channel=sms");
@@ -58,7 +59,7 @@ describe("retailer SMS provider integration contract (mocked network)", () => {
       .mockResolvedValueOnce(response({ status: "pending", to: phone, sid }));
     expect(await verifyRetailerSms("reset", phone, sid, "123456")).toBe(true);
     const [url, options] = fetchMock.mock.calls[0];
-    expect(url).toBe(`https://<scrubbed-url-domain>/v2/Services/$%7BresetService%7D/VerificationCheck%60);
+    expect(url).toBe(`${verifyOrigin}/v2/Services/${resetService}/VerificationCheck`);
     expect(options.body.toString()).toContain(`VerificationSid=${sid}`);
     expect(await verifyRetailerSms("reset", phone, sid, "123456")).toBe(false);
     expect(await verifyRetailerSms("reset", phone, sid, "123456")).toBe(false);
