@@ -12,7 +12,7 @@ vi.mock("@/lib/authorize", () => ({
   },
 }));
 vi.mock("@/lib/prisma", () => ({ prisma: { $transaction: mocks.transaction } }));
-import { POST as createOrder } from "../src/app/api/orders/route";
+import { POST as createOrder } from "../../src/app/api/orders/route";
 
 const payload = () => new Request("http://<scrubbed-url-domain>/api/orders", {
   method: "POST", headers: { "content-type": "application/json" },
