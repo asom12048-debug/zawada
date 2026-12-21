@@ -3,3 +3,8 @@
 28078306d39e7aeec71fed1f521d2212ab48e8df:tests/api-security-regressions.test.ts:generic-api-key:13
 # PR #77 historical test-only UUID. The test now generates it at runtime.
 ac22ee69b8d1c4647ae5bd020eb70304dc7355d2:tests/api/partial-delivery-route.test.ts:generic-api-key:26
+# PR #125: false positive from adjacent empty TWILIO_VERIFY_API_KEY and
+# TWILIO_VERIFY_API_SECRET placeholders in .env.production.example.
+# Verified at commit 328e634: both values are empty, not credentials.
+# Suppress this one historical fingerprint only; all other findings remain active.
+328e6342bf5a074172d452bc22296352eaa57dc3:.env.production.example:generic-api-key:13
