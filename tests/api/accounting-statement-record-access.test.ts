@@ -1,0 +1,29 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { testRequest } from "../helpers/test-request";
+
+const mocks = vi.hoisted(() => ({ exportStatement: vi.fn() }));
+vi.mock("@/lib/accounting-statement", () => ({ exportAccountStatement: mocks.exportStatement }));
+import { GET } from "@/app/api/accountant/statement-export/route";
+import { HttpError } from "@/lib/authorize";
+
+beforeEach(() => mocks.exportStatement.mockReset());
+const url = (store: string) => testRequest(`/api/accountant/statement-export?store=${store}&from=2026-01-01&to=2026-01-31`);
+
+describe("accounting statement record access boundary", () => {
+  it.each([401, 403])("does not return store B's statement when access is denied (%i)", async status => {
+    mocks.exportStatement.mockRejectedValue(new HttpError(status, "FORBIDDEN"));
+    const response = await GET(new Request(url("store-b")));
+    expect(response.status).toBe(status);
+    expect(response.headers.get("content-disposition")).toBeNull();
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("content-type")).toContain("text/plain");
+    expect(mocks.exportStatement).toHaveBeenCalledWith("store-b", "2026-01-01", "2026-01-31");
+  });
+
+  it("does not reveal statement content for unknown store IDs", async () => {
+    mocks.exportStatement.mockRejectedValue(new HttpError(404, "STATEMENT_STORE_NOT_FOUND"));
+    const response = await GET(new Request(url("missing-store")));
+    expect(response.status).toBe(404);
+    expect(response.headers.get("content-disposition")).toBeNull();
+  });
+});
