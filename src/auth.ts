@@ -15,8 +15,6 @@ export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
   callbacks: {
     async jwt({ token, user }) {
-      // NextAuth v4 requires a JWT return value. Remove authorization claims
-      // instead of returning null when the account or credentials are revoked.
       const invalidate = () => {
         delete token.id;
         delete token.role;
@@ -36,15 +34,8 @@ export const authOptions: NextAuthOptions = {
       return token;
     },
     async session({ session, token }) {
-      if (typeof token.id !== "string" || !token.role || typeof token.credentialVersion !== "string") {
-        // Fail closed. NextAuth v4 requires a Session return value; fabricating
-        // a user-less Session with a type assertion hides invalid authentication.
-        throw new Error("Invalidated authentication session");
-      }
-      if (session.user) {
-        session.user.id = token.id;
-        session.user.role = token.role;
-      }
+      if (typeof token.id !== "string" || !token.role || typeof token.credentialVersion !== "string") throw new Error("Invalidated authentication session");
+      if (session.user) { session.user.id = token.id; session.user.role = token.role; }
       return session;
     },
   },
@@ -57,7 +48,7 @@ export const authOptions: NextAuthOptions = {
       const identifier = parsed.data.email.toLowerCase();
       const phone = normalizeRetailerPhone(identifier);
       const alias = /^shop-[a-f0-9-]{36}@retailer\.invalid$/.test(identifier);
-      const select = { id: true, name: true, email: true, passwordHash: true, role: true } as const;
+      const select = { id: true, name: true, email: true, passwordHash: true, passwordChangeRequired: true, role: true } as const;
       let user;
       let eligible = true;
       if (phone) {
@@ -65,7 +56,7 @@ export const authOptions: NextAuthOptions = {
         user = account ? await prisma.user.findUnique({ where: { id: account.userId }, select }) : null;
         eligible = user?.role === "RETAILER";
       } else if (alias) {
-        const [account] = await prisma.$queryRaw<{ id: string }[]>`SELECT u."id" FROM "User" u JOIN "RetailerStore" s ON s."ownerId" = u."id" JOIN "ShopFieldEnrollment" e ON e."storeId" = s."id" WHERE u."email" = ${identifier} AND u."role" = 'RETAILER' AND e."activatedAt" IS NOT NULL`;
+        const [account] = await prisma.$queryRaw<{ id: string }[]>`SELECT u."id" FROM "User" u JOIN "RetailerStore" s ON s."ownerId" = u."id" JOIN "ShopFieldEnrollment" e ON e."storeId" = s."id" WHERE u."email" = ${identifier} AND u."role" = 'RETAILER' AND (e."activatedAt" IS NOT NULL OR (u."passwordChangeRequired" AND e."activatedAt" IS NULL AND e."activationExpires" > NOW()))`;
         user = account ? await prisma.user.findUnique({ where: { id: account.id }, select }) : null;
         eligible = user?.role === "RETAILER";
       } else {
@@ -74,6 +65,10 @@ export const authOptions: NextAuthOptions = {
       }
       const passwordMatches = await compare(parsed.data.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
       if (!user || !eligible || !passwordMatches) return null;
+      if (user.role === "RETAILER" && user.passwordChangeRequired) {
+        const [valid] = await prisma.$queryRaw<{ id: string }[]>`SELECT u."id" FROM "User" u JOIN "RetailerStore" s ON s."ownerId" = u."id" JOIN "ShopFieldEnrollment" e ON e."storeId" = s."id" WHERE u."id" = ${user.id} AND e."activatedAt" IS NULL AND e."activationExpires" > NOW()`;
+        if (!valid) return null;
+      }
       return { id: user.id, name: user.name, email: phone || alias ? undefined : user.email, role: user.role, credentialVersion: credentialVersion(user.passwordHash) };
     },
   })],
