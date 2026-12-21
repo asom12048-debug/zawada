@@ -5,6 +5,8 @@ const PUBLIC = ["/login", "/api/auth", "/api/public-product-media", "/products",
 const E2E_ONLY_PUBLIC = ["/shell-e2e", "/catalog-e2e", "/api/products"];
 const WINDOW_MS = 60_000;
 const buckets = new Map<string, { count: number; resetAt: number }>();
+type Role = "ADMIN" | "ACCOUNTANT" | "DRIVER" | "RETAILER";
+const ROLES: Role[] = ["ADMIN", "ACCOUNTANT", "DRIVER", "RETAILER"];
 
 function matchesPath(pathname: string, paths: string[]) {
   return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
@@ -32,41 +34,56 @@ function rateLimit(req: Request, pathname: string) {
   const retryAfter = Math.max(1, Math.ceil((bucket.resetAt - now) / 1000));
   return NextResponse.json({ error: "Too many requests" }, { status: 429, headers: { "Retry-After": String(retryAfter), "Cache-Control": "no-store" } });
 }
-function unauthorized(req: Request, pathname: string) {
-  if (pathname.startsWith("/api/")) return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: { "Cache-Control": "no-store" } });
+function apiAuthError(req: NextRequest, status: 401 | 403) {
+  const incoming = req.headers.get("x-request-id")?.trim();
+  const requestId = incoming && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(incoming) ? incoming : crypto.randomUUID();
+  return NextResponse.json({ ok: false, error: { code: status === 401 ? "UNAUTHORIZED" : "FORBIDDEN", message: status === 401 ? "يلزم تسجيل الدخول للوصول إلى هذه العملية." : "لا تملك الصلاحية اللازمة لتنفيذ هذه العملية." }, requestId }, { status, headers: { "x-request-id": requestId, "Cache-Control": "no-store" } });
+}
+function unauthorized(req: NextRequest, pathname: string) {
+  if (pathname.startsWith("/api/")) return apiAuthError(req, 401);
   const login = new URL("/login", req.url);
   login.searchParams.set("callbackUrl", pathname);
   return NextResponse.redirect(login);
+}
+function allowedRole(path: string, role: Role) {
+  if (matchesPath(path, ["/admin", "/api/admin"])) return role === "ADMIN";
+  if (matchesPath(path, ["/accounting", "/api/accountant"])) return role === "ACCOUNTANT" || role === "ADMIN";
+  if (matchesPath(path, ["/driver", "/api/driver"])) return role === "DRIVER";
+  if (matchesPath(path, ["/retailer", "/api/retailer"])) return role === "RETAILER";
+  if (matchesPath(path, ["/api/orders"])) return role === "ADMIN" || role === "RETAILER";
+  // Explicit legacy API namespaces retain their existing handler-level checks.
+  // New API namespaces must be reviewed and registered before being accessible.
+  if (matchesPath(path, ["/api/catalog-gallery", "/api/catalog-media", "/api/field-shop-photo", "/api/field-shops", "/api/health", "/api/products"])) return true;
+  if (path === "/api" || path.startsWith("/api/")) return false;
+  return true; // Authenticated pages outside role-specific workspaces.
 }
 export default async function middleware(req: NextRequest) {
   const pathname = req.nextUrl.pathname;
   const limited = rateLimit(req, pathname);
   if (limited) return limited;
-  // The Node.js verifier must be reachable without recursively invoking this
-  // middleware. The verifier authenticates its own JWT and never trusts headers.
+  // The verifier authenticates its own JWT and checks current DB state.
   if (pathname === "/api/internal/session-state") return NextResponse.next();
   if (isPublic(pathname)) return NextResponse.next();
   const secret = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET;
   if (!secret) return NextResponse.json({ error: "Authentication unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   const token = await getToken({ req, secret });
   if (!token || typeof token.id !== "string" || typeof token.credentialVersion !== "string") return unauthorized(req, pathname);
-
+  let role: Role;
   try {
     const response = await fetch(new URL("/api/internal/session-state", req.url), {
-      method: "GET",
-      headers: { cookie: req.headers.get("cookie") ?? "" },
-      cache: "no-store",
-      redirect: "manual",
-      signal: AbortSignal.timeout(5000),
+      method: "GET", headers: { cookie: req.headers.get("cookie") ?? "" }, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(5000),
     });
     if (response.status === 401) return unauthorized(req, pathname);
     if (!response.ok) throw new Error("Session verifier unavailable");
     const state: unknown = await response.json();
-    if (!state || typeof state !== "object" || !("role" in state) || !["ADMIN", "ACCOUNTANT", "DRIVER", "RETAILER"].includes(String(state.role))) {
-      throw new Error("Invalid session verifier response");
-    }
+    if (!state || typeof state !== "object" || !("role" in state) || !ROLES.includes(state.role as Role)) throw new Error("Invalid session verifier response");
+    role = state.role as Role;
   } catch {
     return NextResponse.json({ error: "Authentication unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+  if (matchesPath(pathname, ["/admin"]) && role === "ACCOUNTANT") return NextResponse.redirect(new URL("/accounting", req.url));
+  if (!allowedRole(pathname, role)) {
+    return pathname.startsWith("/api/") || pathname === "/api" ? apiAuthError(req, 403) : NextResponse.redirect(new URL("/unauthorized", req.url));
   }
   return NextResponse.next();
 }

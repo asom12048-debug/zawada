@@ -53,6 +53,11 @@ describe("API security regressions", () => {
   it("rejects non-cash delivery before financial processing", async () => { await rejectDelivery({ paymentMethod: "CREDIT", amountCollected: 0 }, 400, "VALIDATION_ERROR"); });
   it("rejects a mismatched warehouse before delivery and retains the load guard", async () => { expect(source("src/app/api/admin/warehouse/orders/[orderId]/load/route.ts")).toContain("warehouseId: input.warehouseId"); await rejectDelivery({ warehouseId: ids.warehouse2 }, 409, "DELIVERY_LINK_MISMATCH"); });
   it("validates payment and rejects duplicate or extra delivery lines", async () => { await rejectDelivery({ amountCollected: 1 }, 400, "INVALID_COLLECTED_AMOUNT"); await rejectDelivery({ items: [line, line] }, 400, "DUPLICATE_ORDER_ITEM"); await rejectDelivery({ items: [line, { ...line, orderItemId: ids.line2 }] }, 409, "FULL_DELIVERY_REQUIRED"); await rejectDelivery({ items: [{ ...line, orderItemId: ids.line2 }] }, 409, "FULL_DELIVERY_REQUIRED"); });
-  it("protects retailer APIs in middleware", () => { expect(source("middleware.ts")).toContain('"/api/retailer/:path*"'); });
+  it("protects retailer APIs in active middleware", () => {
+    const middleware = source("src/middleware.ts");
+    expect(middleware).toContain('"/api/retailer"');
+    expect(middleware).toContain('role === "RETAILER"');
+    expect(middleware).toContain('allowedRole(pathname, role)');
+  });
   it("uses strict bounded schemas for high-risk mutations", () => { for (const path of ["src/app/api/driver/assign-shift/route.ts", "src/app/api/driver/atm-deposit/route.ts", "src/app/api/accountant/zero-out-shift/route.ts"]) expect(source(path)).toContain(".strict()"); expect(source("src/app/api/driver/assign-shift/route.ts")).toContain(".max(100)"); expect(source("src/app/api/driver/atm-deposit/route.ts")).toContain(".max(1_000_000)"); });
 });
