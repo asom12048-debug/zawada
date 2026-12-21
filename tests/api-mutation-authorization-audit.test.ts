@@ -13,9 +13,13 @@ const protectedNamespaces = new Set(["admin", "accountant", "driver", "retailer"
 const publicOrSpecial = new Set(["auth", "health", "products", "public-product-media", "internal"]);
 const legacy = new Set(["catalog-gallery", "catalog-media", "field-shop-photo", "field-shops"]);
 
-// This audit intentionally fails on new API namespaces or new mutating handlers
-// without a recognized server-side authorization boundary. It is not a substitute
-// for cross-tenant integration tests for each newly introduced mutation.
+// Explicit, reviewed delegation: this service calls requireRole before any database write.
+// Do not broaden this exception to other routes without reviewing their service code.
+const delegatedGuards = new Map([["accountant/receivable-payments/route.ts", {
+  service: "src/lib/accounting-receivables.ts",
+  entry: "recordReceivablePayment",
+}]]);
+
 describe("API mutation authorization inventory", () => {
   it("classifies every route, including nested and dynamic routes", () => {
     const all = routes(root);
@@ -26,13 +30,19 @@ describe("API mutation authorization inventory", () => {
     }
   });
 
-  it("requires explicit authorization in mutating handlers outside the auth provider", () => {
+  it("requires explicit or reviewed delegated authorization in mutating handlers", () => {
     for (const path of routes(root)) {
       const namespace = path.split("/")[0];
       const code = readFileSync(join(root, path), "utf8");
       if (!/export\s+(?:async\s+)?function\s+(?:POST|PUT|PATCH|DELETE)\b/.test(code)) continue;
       if (namespace === "auth") continue;
-      expect(code, `Mutating API needs a reviewed authorization guard: ${path}`).toMatch(/requireRole\s*\(|getServerSession\s*\(|currentFieldAgent\s*\(|authorize\s*\(/);
+      if (/requireRole\s*\(|getServerSession\s*\(|currentFieldAgent\s*\(|authorize\s*\(/.test(code)) continue;
+      const delegation = delegatedGuards.get(path);
+      expect(delegation, `Mutating API needs a reviewed authorization guard: ${path}`).toBeDefined();
+      if (!delegation) continue;
+      expect(code).toContain(`await ${delegation.entry}(`);
+      const service = readFileSync(delegation.service, "utf8");
+      expect(service).toMatch(new RegExp(`export\\s+async\\s+function\\s+${delegation.entry}\\s*\\([^)]*\\)\\s*\\{\\s*const\\s+session\\s*=\\s*await\\s+requireRole\\s*\\(`));
     }
   });
 });

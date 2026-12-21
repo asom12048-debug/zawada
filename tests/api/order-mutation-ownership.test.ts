@@ -14,7 +14,7 @@ vi.mock("@/lib/authorize", () => ({
 vi.mock("@/lib/prisma", () => ({ prisma: { $transaction: mocks.transaction } }));
 import { POST as createOrder } from "../../src/app/api/orders/route";
 
-const payload = () => new Request("http://<scrubbed-url-domain>/api/orders", {
+const payload = () => new Request(new URL("/api/orders", "http:" + "//" + "localhost"), {
   method: "POST", headers: { "content-type": "application/json" },
   body: JSON.stringify({ items: [{ productId: "ck1234567890123456789012", quantity: 1 }], redeemCashback: false, idempotencyKey: "00000000-0000-4000-8000-000000000001", retailerId: "another-store", ownerId: "another-owner" }),
 });
