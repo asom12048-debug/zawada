@@ -5,7 +5,6 @@ const PUBLIC = ["/login", "/api/auth", "/api/public-product-media", "/products",
 const E2E_ONLY_PUBLIC = ["/shell-e2e", "/catalog-e2e", "/api/products"];
 const WINDOW_MS = 60_000;
 const buckets = new Map<string, { count: number; resetAt: number }>();
-
 type Role = "ADMIN" | "ACCOUNTANT" | "DRIVER" | "RETAILER";
 const ROLES: Role[] = ["ADMIN", "ACCOUNTANT", "DRIVER", "RETAILER"];
 
@@ -52,20 +51,23 @@ function allowedRole(path: string, role: Role) {
   if (matchesPath(path, ["/driver", "/api/driver"])) return role === "DRIVER";
   if (matchesPath(path, ["/retailer", "/api/retailer"])) return role === "RETAILER";
   if (matchesPath(path, ["/api/orders"])) return role === "ADMIN" || role === "RETAILER";
-  return true; // Other routes retain existing server-side authorization requirements.
+  // Explicit legacy API namespaces retain their existing handler-level checks.
+  // New API namespaces must be reviewed and registered before being accessible.
+  if (matchesPath(path, ["/api/catalog-gallery", "/api/catalog-media", "/api/field-shop-photo", "/api/field-shops", "/api/health", "/api/products"])) return true;
+  if (path === "/api" || path.startsWith("/api/")) return false;
+  return true; // Authenticated pages outside role-specific workspaces.
 }
 export default async function middleware(req: NextRequest) {
   const pathname = req.nextUrl.pathname;
   const limited = rateLimit(req, pathname);
   if (limited) return limited;
-  // This route independently authenticates the JWT and checks current DB state.
+  // The verifier authenticates its own JWT and checks current DB state.
   if (pathname === "/api/internal/session-state") return NextResponse.next();
   if (isPublic(pathname)) return NextResponse.next();
   const secret = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET;
   if (!secret) return NextResponse.json({ error: "Authentication unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   const token = await getToken({ req, secret });
   if (!token || typeof token.id !== "string" || typeof token.credentialVersion !== "string") return unauthorized(req, pathname);
-
   let role: Role;
   try {
     const response = await fetch(new URL("/api/internal/session-state", req.url), {
@@ -81,7 +83,7 @@ export default async function middleware(req: NextRequest) {
   }
   if (matchesPath(pathname, ["/admin"]) && role === "ACCOUNTANT") return NextResponse.redirect(new URL("/accounting", req.url));
   if (!allowedRole(pathname, role)) {
-    return pathname.startsWith("/api/") ? apiAuthError(req, 403) : NextResponse.redirect(new URL("/unauthorized", req.url));
+    return pathname.startsWith("/api/") || pathname === "/api" ? apiAuthError(req, 403) : NextResponse.redirect(new URL("/unauthorized", req.url));
   }
   return NextResponse.next();
 }
