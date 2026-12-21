@@ -11,26 +11,27 @@ const password = "synthetic-password-1";
 const storedDigest = "$2b$12$fixture";
 
 beforeEach(() => {
-  vi.resetAllMocks();
-  mocks.query.mockResolvedValue([{ id: "u1", bcryptDigest: storedDigest }]);
-  mocks.hash.mockResolvedValue("derived-test-hash");
-  mocks.tx.mockImplementation(fn => fn({ $queryRaw: mocks.lock, $executeRaw: mocks.write }));
+ vi.resetAllMocks();
+ mocks.query.mockResolvedValue([{ id: "u1", bcryptDigest: storedDigest }]);
+ mocks.hash.mockResolvedValue("derived-test-hash");
+ mocks.tx.mockImplementation(fn => fn({ $queryRaw: mocks.lock, $executeRaw: mocks.write }));
 });
 
 it("rejects a nonmatching activation credential without writing the password", async () => {
-  mocks.compare.mockResolvedValue(false);
-  expect(await activateFieldShop(email, temporary, password)).toBe(false);
-  expect(mocks.compare).toHaveBeenCalledWith(temporary, storedDigest);
-  expect(mocks.hash).not.toHaveBeenCalled();
-  expect(mocks.tx).not.toHaveBeenCalled();
+ mocks.compare.mockResolvedValue(false);
+ expect(await activateFieldShop(email, temporary, password)).toBe(false);
+ expect(mocks.compare).toHaveBeenCalledWith(temporary, storedDigest);
+ expect(mocks.hash).not.toHaveBeenCalled();
+ expect(mocks.tx).not.toHaveBeenCalled();
 });
 
-it("rechecks the exact verified credential under lock and rejects a concurrent redemption", async () => {
-  mocks.compare.mockResolvedValue(true);
-  mocks.write.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
-  expect(await activateFieldShop(email, temporary, password)).toBe(true);
-  expect(await activateFieldShop(email, temporary, password)).toBe(false);
-  expect(mocks.lock).toHaveBeenCalledTimes(2);
-  expect(mocks.write.mock.calls[0][0].join("")).toContain('e."activatedAt" IS NULL');
-  expect(mocks.write.mock.calls[0].slice(1)).toEqual(["derived-test-hash", "u1", storedDigest]);
+it("consumes the activation exactly once and rejects replay", async () => {
+ mocks.compare.mockResolvedValue(true);
+ mocks.write.mockResolvedValueOnce(1).mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+ expect(await activateFieldShop(email, temporary, password)).toBe(true);
+ expect(await activateFieldShop(email, temporary, password)).toBe(false);
+ expect(mocks.lock).toHaveBeenCalledTimes(2);
+ expect(mocks.write.mock.calls[0][0].join("")).toContain('e."activatedAt" IS NULL');
+ expect(mocks.write.mock.calls[0].slice(1)).toEqual(["u1", storedDigest]);
+ expect(mocks.write.mock.calls[1][0].join("")).toContain('"passwordChangeRequired" = false');
 });
