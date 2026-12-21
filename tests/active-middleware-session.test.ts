@@ -14,7 +14,7 @@ beforeEach(() => {
   mocks.fetch.mockReset();
   vi.stubGlobal("fetch", mocks.fetch);
   mocks.getToken.mockResolvedValue({ id: "user-1", role: "ADMIN", credentialVersion: "stamp" });
-  mocks.fetch.mockResolvedValue(Response.json({ role: "ADMIN" }));
+  mocks.fetch.mockResolvedValue(Response.json({ role: "ADMIN", passwordChangeRequired: false }));
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
@@ -50,5 +50,10 @@ describe("active src middleware session verification", () => {
   it("rejects malformed verifier responses rather than trusting a stale role", async () => {
     mocks.fetch.mockResolvedValueOnce(Response.json({ role: "SUPERUSER" }));
     expect((await check("/api/admin/products")).status).toBe(503);
+  });
+  it("forces password rotation before privileged access", async () => {
+    mocks.fetch.mockResolvedValueOnce(Response.json({ role: "ADMIN", passwordChangeRequired: true }));
+    const response = await check("/api/admin/products");
+    expect(response.status).not.toBe(200);
   });
 });

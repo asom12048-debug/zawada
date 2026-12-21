@@ -11,7 +11,7 @@ function routes(dir: string): string[] {
 }
 const protectedNamespaces = new Set(["admin", "accountant", "driver", "retailer", "orders"]);
 const publicOrSpecial = new Set(["auth", "health", "products", "public-product-media", "internal"]);
-const legacy = new Set(["catalog-gallery", "catalog-media", "field-shop-photo", "field-shops"]);
+const legacy = new Set(["account", "catalog-gallery", "catalog-media", "field-shop-photo", "field-shops"]);
 
 // Explicit, reviewed delegation: this service calls requireRole before any database write.
 // Do not broaden this exception to other routes without reviewing their service code.

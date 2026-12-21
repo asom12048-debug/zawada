@@ -17,7 +17,7 @@ beforeEach(() => {
   mocks.getToken.mockReset();
   mocks.findUnique.mockReset();
   mocks.getToken.mockResolvedValue({ id: "user-1", role: "ADMIN", credentialVersion: credentialVersion("old-hash", secret) });
-  mocks.findUnique.mockResolvedValue({ passwordHash: "old-hash", role: "ADMIN" });
+  mocks.findUnique.mockResolvedValue({ passwordHash: "old-hash", role: "ADMIN", passwordChangeRequired: false });
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -25,20 +25,24 @@ describe("live session-state verification", () => {
   it("accepts an unchanged password and role", async () => {
     const response = await GET(request());
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ role: "ADMIN" });
+    expect(await response.json()).toEqual({ role: "ADMIN", passwordChangeRequired: false });
     expect(response.headers.get("cache-control")).toContain("no-store");
     expect(response.headers.get("x-request-id")).toBeTruthy();
-    expect(mocks.findUnique).toHaveBeenCalledWith({ where: { id: "user-1" }, select: { passwordHash: true, role: true } });
+    expect(mocks.findUnique).toHaveBeenCalledWith({ where: { id: "user-1" }, select: { passwordHash: true, role: true, passwordChangeRequired: true } });
   });
   it("revokes an existing token immediately after a password hash change", async () => {
-    mocks.findUnique.mockResolvedValue({ passwordHash: "new-hash", role: "ADMIN" });
+    mocks.findUnique.mockResolvedValue({ passwordHash: "new-hash", role: "ADMIN", passwordChangeRequired: false });
     expect((await GET(request())).status).toBe(401);
   });
   it("returns the current role after demotion, not the stale JWT role", async () => {
-    mocks.findUnique.mockResolvedValue({ passwordHash: "old-hash", role: "RETAILER" });
+    mocks.findUnique.mockResolvedValue({ passwordHash: "old-hash", role: "RETAILER", passwordChangeRequired: false });
     const response = await GET(request());
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ role: "RETAILER" });
+    expect(await response.json()).toEqual({ role: "RETAILER", passwordChangeRequired: false });
+  });
+  it("reports mandatory password rotation", async () => {
+    mocks.findUnique.mockResolvedValue({ passwordHash: "old-hash", role: "ADMIN", passwordChangeRequired: true });
+    expect(await (await GET(request())).json()).toEqual({ role: "ADMIN", passwordChangeRequired: true });
   });
   it("rejects deleted accounts and malformed sessions", async () => {
     mocks.findUnique.mockResolvedValueOnce(null);
