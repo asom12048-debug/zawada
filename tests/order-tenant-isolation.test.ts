@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-const findMany = vi.fn();
+const { findMany } = vi.hoisted(() => ({ findMany: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: { order: { findMany } } }));
 
 import { listOrdersInRepository } from "@/modules/orders/infrastructure/order-repository";
