@@ -4,6 +4,7 @@ import { HttpError } from "@/lib/authorize";
 import { loadShiftMovements, movementLabel } from "@/lib/accounting-workspace";
 import { nis } from "@/lib/money";
 import { formatDate, shiftStatusLabel } from "@/lib/presentation";
+import { ShiftSettlementForm } from "@/components/shift-settlement-form";
 import "@/components/admin-shop-operations.css";
 
 export default async function ShiftMovementPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -20,6 +21,7 @@ export default async function ShiftMovementPage({ params, searchParams }: { para
    <div><dt>المحصّل</dt><dd><bdi>{nis(shift.totalCollectedCash)}</bdi></dd></div><div><dt>الإيداعات</dt><dd><bdi>{nis(shift.totalAtmDeposits)}</bdi></dd></div>
    <div><dt>النقد المتوقع في اليد</dt><dd><bdi>{nis(shift.currentCashInHand)}</bdi></dd></div><div><dt>المسلّم للمحاسب</dt><dd><bdi>{nis(shift.cashHandedToAccountant)}</bdi></dd></div><div><dt>الفرق المسجّل</dt><dd><bdi>{nis(shift.varianceAmount)}</bdi></dd></div>
   </dl><a className="btn btn-secondary" href={`/api/accountant/shift-movements-export?${new URLSearchParams({ shift: id })}`}>تصدير حركات الوردية (CSV)</a></section>
+  {shift.status === "OPEN" && <section className="card"><h2>تسوية الوردية</h2><p>عدّ النقد اللي استلمته من السائق. التسوية بتسكّر الوردية، وبدها يكون المبلغ مطابق للنقد المتوقع.</p><ShiftSettlementForm shiftId={shift.id} /></section>}
   <section className="card shop-ops-table"><h2>السجل النقدي</h2>{rows.length ? <table><thead><tr><th scope="col">وقت التسجيل</th><th scope="col">النوع</th><th scope="col">المبلغ المسجّل</th><th scope="col">مرجع الحركة</th></tr></thead><tbody>{rows.map(row => <tr key={row.id}><td>{formatDate(row.createdAt)}</td><td>{movementLabel(row.type)}</td><td><bdi>{nis(row.amount)}</bdi></td><td><bdi>{row.id}</bdi></td></tr>)}</tbody></table> : <p>ما في حركات بهالصفحة.</p>}<p>هذا السجل للوردية فقط؛ دفعات الذمم موجودة في سجل مستقل.</p></section>
   <nav aria-label="صفحات الحركات" className="shop-ops-actions">{page > 1 && <Link href={`${path}?page=${page - 1}`}>السابق</Link>}<span>صفحة {page}</span>{hasNext && <Link href={`${path}?page=${page + 1}`}>التالي</Link>}</nav>
  </section>;

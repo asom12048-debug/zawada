@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 
-const PUBLIC = ["/login", "/api/auth", "/api/public-product-media", "/products", "/_next", "/favicon.ico", "/zawada-mark.svg", "/zawada-mobile.svg", "/robots.txt", "/sitemap.xml"];
+const PUBLIC = ["/login", "/activate-shop", "/register", "/forgot-password", "/reset-password", "/api/health", "/api/auth", "/api/public-product-media", "/products", "/_next", "/favicon.ico", "/zawada-mark.svg", "/zawada-mobile.svg", "/robots.txt", "/sitemap.xml"];
 const E2E_ONLY_PUBLIC = ["/shell-e2e", "/catalog-e2e", "/api/products"];
 const WINDOW_MS = 60_000;
 const buckets = new Map<string, { count: number; resetAt: number }>();
@@ -36,6 +36,8 @@ function unauthorized(req: NextRequest, pathname: string) {
 function allowedRole(path: string, role: Role) {
   if (matchesPath(path, ["/admin", "/api/admin"])) return role === "ADMIN";
   if (matchesPath(path, ["/accounting", "/api/accountant"])) return role === "ACCOUNTANT" || role === "ADMIN";
+  // Office action despite its URL: the route itself requires ADMIN or ACCOUNTANT.
+  if (path === "/api/driver/assign-shift") return role === "ADMIN" || role === "ACCOUNTANT";
   if (matchesPath(path, ["/driver", "/api/driver"])) return role === "DRIVER";
   if (matchesPath(path, ["/retailer", "/api/retailer"])) return role === "RETAILER";
   if (matchesPath(path, ["/api/orders"])) return role === "ADMIN" || role === "RETAILER";

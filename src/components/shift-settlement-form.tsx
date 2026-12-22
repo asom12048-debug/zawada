@@ -16,7 +16,7 @@ export function ShiftSettlementForm({ shiftId }: { shiftId: string }) {
   attempt.current = { amount, key };
   setBusy(true); setStatus("");
   try {
-   const response = await fetch("/api/accountant/zero-out-shift", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shiftId, cashHandedToAccountant: amount, idempotencyKey: key }) });
+   const response = await fetch("/api/accountant/zero-out-shift", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shiftId, cashHandedToAccountant: Number(amount), idempotencyKey: key }) });
    const result = await response.json();
    if (!response.ok || !result.ok) {
     setStatus(result.error?.code === "ZERO_OUT_VARIANCE" ? "المبلغ المدخل لا يطابق النقد المتوقع. راجع المبلغ والإيداعات قبل التسوية." : "تعذّرت التسوية. راجع حالة الوردية وصلاحية الحساب.");

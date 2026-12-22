@@ -32,7 +32,14 @@ export function FieldShopForm({ mode }: { mode: "twilio" | "agent_presence" }) {
   try { const data = await enrollFieldShop(form); if (data.ok) { setResult(data); setSource(null); setPhoto(null); } else setStatus(data.message); }
   catch { setStatus("تعذّر حفظ المحل."); } finally { setBusy(false); }
  }
- if (result) return <section className="card" aria-label="بيانات التفعيل"><h2>تم حفظ المحل</h2><p>سلّم هذه البيانات للتاجر فقط، حتى يفعّل حسابه خلال 24 ساعة ويختار كلمة مروره الخاصة. الاسم بصيغة بريد هو اسم دخول، وليس صندوق بريد.</p><p>اسم الدخول: <bdi>{result.email}</bdi></p><p>كلمة التفعيل المؤقتة: <bdi>{result.password}</bdi></p><p>يفتح التاجر «تفعيل حساب محل» من صفحة الدخول. عند ضياع البيانات يستطيع اختيار «نسيت كلمة المرور؟» واستخدام رقمه المؤكّد إذا كانت خدمة الرسائل مفعّلة.</p><button type="button" className="btn btn-primary" onClick={() => {setResult(null); setToken(""); setPhone(""); setConfirmedPhone(""); setOwnerPresent(false); setConsent(false); setGps(null);}}>إضافة محل آخر</button></section>;
+ async function shareActivation({ email, password }: { email: string; password: string }) {
+  const url = `${window.location.origin}/activate-shop#${new URLSearchParams({ id: email, code: password })}`;
+  try {
+   if (navigator.share) await navigator.share({ title: "تفعيل حساب المحل في زوّادة", url });
+   else { await navigator.clipboard.writeText(url); setStatus("تم نسخ رابط التفعيل."); }
+  } catch { setStatus("ما تمت المشاركة. حاول مجددًا أو أعطِ التاجر البيانات أعلاه."); }
+ }
+ if (result) return <section className="card" aria-label="بيانات التفعيل"><h2>تم حفظ المحل</h2><p>سلّم هذه البيانات للتاجر فقط، حتى يفعّل حسابه خلال 24 ساعة ويختار كلمة مروره الخاصة. الاسم بصيغة بريد هو اسم دخول، وليس صندوق بريد.</p><p>اسم الدخول: <bdi>{result.email}</bdi></p><p>كلمة التفعيل المؤقتة: <bdi>{result.password}</bdi></p><p>أرسل رابط التفعيل لصاحب المحل، بيفتح الحقول معبّاية وبيختار كلمة مروره. بعدها يدخل برقم جواله.</p><button type="button" className="btn btn-primary" onClick={() => shareActivation(result)}>إرسال رابط التفعيل</button><p role="status">{status}</p><button type="button" className="btn btn-primary" onClick={() => {setResult(null); setToken(""); setPhone(""); setConfirmedPhone(""); setOwnerPresent(false); setConsent(false); setGps(null);}}>إضافة محل آخر</button></section>;
  return <form className="card catalog-editor" onSubmit={submit} style={{ display: "grid", gap: ".7rem" }}>
   <fieldset disabled={busy} style={{ display: "grid", gap: ".6rem" }}><legend>بيانات التاجر والمحل</legend>
    <label>اسم التاجر الرباعي<input name="name" maxLength={120} required /></label><label>اسم المحل<input name="shopName" minLength={2} maxLength={120} required /></label>

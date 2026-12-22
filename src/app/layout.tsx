@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_Arabic } from "next/font/google";
+import localFont from "next/font/local";
 import { Toaster } from "sonner";
 import { DialogFocusManager } from "@/components/ui/dialog-focus-manager";
 import "./globals.css";
@@ -11,7 +11,7 @@ import "@/components/ui/actions.css";
 import "@/components/ui/forms-tables.css";
 import "./(auth)/login/hasad-login.css";
 
-const arabic = IBM_Plex_Sans_Arabic({ weight: ["400", "600", "700"], subsets: ["arabic", "latin"], display: "swap", variable: "--zawada-arabic", adjustFontFallback: false });
+const arabic = localFont({ src: [{path:"./_tmpfont/ibm-plex-sans-arabic-arabic-400-normal.woff2",weight:"400"},{path:"./_tmpfont/ibm-plex-sans-arabic-arabic-600-normal.woff2",weight:"600"},{path:"./_tmpfont/ibm-plex-sans-arabic-arabic-700-normal.woff2",weight:"700"}], variable: "--zawada-arabic", adjustFontFallback: false });
 
 export const metadata: Metadata = {
   title: { default: "زوّادة | Zawada", template: "%s | زوّادة" },

@@ -8,7 +8,7 @@ import { z } from "zod";
 const id = z.string().cuid();
 const safeText = (max: number) => z.string().trim().min(1).max(max).refine(value => !/[\u0000-\u001f\u007f]/.test(value), "CONTROL_CHARACTERS_NOT_ALLOWED");
 const quantity = z.number().int().min(0).max(1_000_000);
-const unitCost = z.number().finite().nonnegative().max(1_000_000).refine(value => Number.isInteger(value * 100), "INVALID_MONEY_PRECISION");
+const unitCost = z.number().finite().nonnegative().max(1_000_000).refine(value => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6, "INVALID_MONEY_PRECISION");
 const expiresAt = z.string().datetime({ offset: true }).refine(value => new Date(value).getTime() > Date.now(), "EXPIRY_MUST_BE_FUTURE").optional();
 const lineSchema = z.object({ productId: id, lotNumber: safeText(80), expiresAt, acceptedQuantity: quantity, rejectedQuantity: quantity, unitCost, rejectionReason: safeText(250).optional() }).strict()
   .refine(value => value.acceptedQuantity + value.rejectedQuantity > 0, "EMPTY_LINE")
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
       const supplier = await transaction.supplier.findUnique({ where: { id: input.supplierId }, select: { id: true } });
       if (!supplier) throw new HttpError(400, "INVALID_SUPPLIER");
       const productIds = [...new Set(input.lines.map(line => line.productId))];
-      const products = await transaction.product.findMany({ where: { id: { in: productIds }, supplierId: input.supplierId, isActive: true }, select: { id: true } });
+      const products = await transaction.product.findMany({ where: { id: { in: productIds }, supplierId: input.supplierId }, select: { id: true } });
       if (products.length !== productIds.length) throw new HttpError(400, "PRODUCT_SUPPLIER_MISMATCH");
       const suffix = randomUUID();
       const purchaseOrder = await transaction.purchaseOrder.create({ data: { number: `PO-AUTO-${suffix}`, supplierId: input.supplierId, warehouseId: input.warehouseId, status: "RECEIVED", notes: input.notes ?? null, createdById: session.user.id, approvedById: session.user.id, approvedAt: new Date(), items: { create: input.lines.map(line => ({ productId: line.productId, orderedQuantity: line.acceptedQuantity + line.rejectedQuantity, receivedQuantity: line.acceptedQuantity, unitCost: line.unitCost })) } }, select: { id: true } });

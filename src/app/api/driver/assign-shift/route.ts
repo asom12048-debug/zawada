@@ -26,7 +26,11 @@ export async function POST(request: Request) {
         if ((fulfillment || stop) && (fulfillment?.status !== "LOADED" || stop?.status !== "LOADED" || stop.run.status !== "LOADED" || stop.run.driverId !== driver.id || stop.run.warehouseId !== fulfillment.warehouseId)) throw new HttpError(409, "WAREHOUSE_LOAD_ASSIGNMENT_CONFLICT");
       }
       const loaded = orders.reduce((sum, order) => sum.add(order.finalPayableCod), D(0));
-      const created = await tx.driverShift.create({ data: { driverId: driver.id, totalLoadedValue: loaded } });
+      // Keep one open shift per driver, otherwise earlier orders drop off the driver's screen.
+      const open = await tx.driverShift.findFirst({ where: { driverId: driver.id, status: "OPEN" }, orderBy: { openedAt: "desc" }, select: { id: true } });
+      const created = open
+        ? await tx.driverShift.update({ where: { id: open.id }, data: { totalLoadedValue: { increment: loaded } } })
+        : await tx.driverShift.create({ data: { driverId: driver.id, totalLoadedValue: loaded } });
       const updated = await tx.order.updateMany({ where: { id: { in: input.orderIds }, status: "PENDING_PROCUREMENT", shiftId: null }, data: { shiftId: created.id, status: "LOADED_ON_VEHICLE" } });
       if (updated.count !== input.orderIds.length) throw new HttpError(409, "ORDER_ASSIGNMENT_CONFLICT");
       return created;
