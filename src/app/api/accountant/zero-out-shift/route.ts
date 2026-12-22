@@ -40,8 +40,12 @@ export async function POST(request: Request) {
         const expected = D(current.currentCashInHand);
         const variance = handed.sub(expected);
         if (!variance.eq(0)) throw new HttpError(409, "ZERO_OUT_VARIANCE");
-        const closed = await tx.driverShift.updateMany({ where: { id: current.id, status: "OPEN", currentCashInHand: current.currentCashInHand }, data: { cashHandedToAccountant: handed, currentCashInHand: 0, varianceAmount: variance, status: "ZEROED_OUT", closedAt: new Date() } });
-        if (closed.count !== 1) throw new HttpError(409, "SHIFT_BALANCE_CHANGED");
+        // Loaded orders require this shift to remain open to confirm delivery.
+        const closed = await tx.driverShift.updateMany({ where: { id: current.id, status: "OPEN", currentCashInHand: current.currentCashInHand, orders: { none: { status: "LOADED_ON_VEHICLE" } } }, data: { cashHandedToAccountant: handed, currentCashInHand: 0, varianceAmount: variance, status: "ZEROED_OUT", closedAt: new Date() } });
+        if (closed.count !== 1) {
+          const loadedOrder = await tx.order.findFirst({ where: { shiftId: current.id, status: "LOADED_ON_VEHICLE" }, select: { id: true } });
+          throw new HttpError(409, loadedOrder ? "SHIFT_HAS_LOADED_ORDERS" : "SHIFT_BALANCE_CHANGED");
+        }
         const movementId = handed.isZero() ? zeroAuditId : (await tx.cashTransaction.create({ data: { shiftId: current.id, type: "CASH_TO_ACCOUNTANT", amount: handed, idempotencyKey: input.idempotencyKey }, select: { id: true } })).id;
         await tx.$executeRaw`
           INSERT INTO "AccountingAudit" ("action", "movementId", "resourceId", "actorId", "actorRole", "amount", "beforeAmount", "afterAmount")
