@@ -9,7 +9,7 @@ const id = z.string().cuid();
 const safeText = (max: number) => z.string().trim().min(1).max(max).refine(value => !/[\u0000-\u001f\u007f]/.test(value), "CONTROL_CHARACTERS_NOT_ALLOWED");
 const quantity = z.number().int().min(0).max(1_000_000);
 const unitCost = z.number().finite().nonnegative().max(1_000_000).refine(value => Number.isInteger(value * 100), "INVALID_MONEY_PRECISION");
-const expiresAt = z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).refine(value => !Number.isNaN(Date.parse(`${value}T23:59:59.999Z`)) && new Date(`${value}T23:59:59.999Z`).getTime() > Date.now(), "EXPIRY_MUST_BE_FUTURE").optional();
+const expiresAt = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => !Number.isNaN(Date.parse(`${value}T23:59:59.999Z`)) && new Date(`${value}T23:59:59.999Z`).getTime() > Date.now(), "EXPIRY_MUST_BE_FUTURE").optional();
 const lineSchema = z.object({ productId: id, lotNumber: safeText(80), expiresAt, acceptedQuantity: quantity, rejectedQuantity: quantity, unitCost, rejectionReason: safeText(250).optional() }).strict()
   .refine(value => value.acceptedQuantity + value.rejectedQuantity > 0, "EMPTY_LINE")
   .refine(value => value.rejectedQuantity === 0 || Boolean(value.rejectionReason), "REJECTION_REASON_REQUIRED");
