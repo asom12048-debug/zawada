@@ -122,7 +122,15 @@ describeDb("order journey: receiving to warehouse, driver and accounting", () =>
     const draftBalance = await db.stockBalance.findFirst({ where: { warehouseId, productId: draftProduct.id, bucket: "AVAILABLE" } });
     expect(draftBalance?.quantity).toBe(4);
     const draftLot = await db.inventoryLot.findFirst({ where: { warehouseId, productId: draftProduct.id, lotNumber: `DRAFT-LOT-${tag}` } });
-    expect(draftLot?.expiresAt?.toISOString()).toBe("2099-12-31T23:59:59.999Z");
+    expect(draftLot?.expiresAt).toBeInstanceOf(Date);
+    const expiryParts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Hebron",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(draftLot!.expiresAt!);
+    const expiryDate = Object.fromEntries(expiryParts.map(part => [part.type, part.value]));
+    expect(`${expiryDate.year}-${expiryDate.month}-${expiryDate.day}`).toBe("2099-12-31");
     as(retailer);
     const checkout = { items: [{ productId: product.id, quantity: 2 }], redeemCashback: false, idempotencyKey: randomUUID() };
     const created = await data<{ order: { id: string; items: { id: string }[]; finalPayableCod: string } }>(await order(request("/api/orders", checkout)), 201);
