@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { nis } from "@/lib/money";
 import { formatDate } from "@/lib/presentation";
 import { EmptyState, OrderStatusBadge, PageHeader } from "@/components/ui/workspace-elements";
-import { CustomerOrdersRefresh } from "./refresh";
+import { AutoRefresh } from "@/components/auto-refresh";
 
 export default async function CustomerOrdersPage() {
  const agent = await currentFieldAgent();
@@ -14,5 +14,5 @@ export default async function CustomerOrdersPage() {
  LEFT JOIN "DriverShift" d ON d."id" = o."shiftId"
  WHERE EXISTS (SELECT 1 FROM "ShopFieldEnrollment" e JOIN "ShopFieldAgent" a ON a."userId" = e."agentId" AND a."enabled" WHERE e."storeId" = s."id" AND e."agentId" = ${agent})
  ORDER BY o."createdAt" DESC, o."id" DESC LIMIT 100`;
- return <section className="admin-list-page"><PageHeader title="طلبات عملائي" description="آخر 100 طلب من المحلات التي سجّلتها. يتم تحديث القائمة تلقائيًا. تنفيذ التسليم والتحصيل يتطلب تعيين الطلب لوردية السائق وفق إجراءات المستودع." actions={<CustomerOrdersRefresh/>}/>{rows.length === 0 ? <EmptyState title="لا توجد طلبات حتى الآن"/> : rows.map(row => <article className="card" key={row.id}><h2>{row.shopName}</h2><p><bdi>{row.id}</bdi> · {formatDate(row.createdAt)}</p><p>{[row.city,row.zone,row.address].filter(Boolean).join("، ")}</p><p><OrderStatusBadge status={row.status}/> · <bdi>{nis(row.amount)}</bdi></p><p>{row.deliveryDriverId === agent ? "معيّن لورديتك" : row.deliveryDriverId ? "معيّن للتوزيع بواسطة سائق آخر" : "بانتظار التعيين للتوزيع"}</p></article>)}</section>;
+ return <section className="admin-list-page"><PageHeader title="طلبات عملائي" description="آخر 100 طلب من المحلات التي سجّلتها. يتم تحديث القائمة تلقائيًا. تنفيذ التسليم والتحصيل يتطلب تعيين الطلب لوردية السائق وفق إجراءات المستودع." actions={<AutoRefresh/>}/>{rows.length === 0 ? <EmptyState title="لا توجد طلبات حتى الآن"/> : rows.map(row => <article className="card" key={row.id}><h2>{row.shopName}</h2><p><bdi>{row.id}</bdi> · {formatDate(row.createdAt)}</p><p>{[row.city,row.zone,row.address].filter(Boolean).join("، ")}</p><p><OrderStatusBadge status={row.status}/> · <bdi>{nis(row.amount)}</bdi></p><p>{row.deliveryDriverId === agent ? "معيّن لورديتك" : row.deliveryDriverId ? "معيّن للتوزيع بواسطة سائق آخر" : "بانتظار التعيين للتوزيع"}</p></article>)}</section>;
 }
