@@ -8,6 +8,8 @@ import { spawnSync } from 'node:child_process';
 const sqlOwned = {
   AccountingAudit: ['actorId'],
   AdminOrderCorrection: ['actorId', 'orderId'],
+  AdminPasswordResetAudit: [],
+  AdminPasswordResetLimit: [],
   CatalogGalleryImage: ['productId'],
   HasadCampaign: [],
   HasadFavorite: ['ownerId', 'productId'],
@@ -59,6 +61,8 @@ if (process.argv.includes('--self-test')) {
   assertExpectedDiff(2, '\r\n' + [...expected].reverse().map(line => '  ' + line).join('\r\n') + '\r\n');
   assert.throws(() => assertExpectedDiff(2, report + '\n[*] Changed the `Product` table\n  [-] Removed column `sku`'));
   assert.throws(() => assertExpectedDiff(2, report.replace('- AccountingAudit\n', '')));
+  assert.throws(() => assertExpectedDiff(2, report.replace('- AdminPasswordResetAudit\n', '')));
+  assert.throws(() => assertExpectedDiff(2, report.replace('- AdminPasswordResetLimit\n', '')));
   assert.throws(() => assertExpectedDiff(2, report.replace('[-] Removed foreign key on columns (actorId)\n', '')));
   assert.throws(() => assertExpectedDiff(1, report));
   assert.throws(() => assertExpectedDiff(0, ''));
