@@ -9,7 +9,10 @@ const id = z.string().cuid();
 const safeText = (max: number) => z.string().trim().min(1).max(max).refine(value => !/[\u0000-\u001f\u007f]/.test(value), "CONTROL_CHARACTERS_NOT_ALLOWED");
 const quantity = z.number().int().min(0).max(1_000_000);
 const unitCost = z.number().finite().nonnegative().max(1_000_000).refine(value => Number.isInteger(value * 100), "INVALID_MONEY_PRECISION");
-const expiresAt = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => !Number.isNaN(Date.parse(`${value}T23:59:59.999Z`)) && new Date(`${value}T23:59:59.999Z`).getTime() > Date.now(), "EXPIRY_MUST_BE_FUTURE").optional();
+const expiresAt = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
+  const timestamp = new Date(`${value}T23:59:59.999Z`);
+  return !Number.isNaN(timestamp.getTime()) && timestamp.toISOString().slice(0, 10) === value && timestamp.getTime() > Date.now();
+}, "EXPIRY_MUST_BE_FUTURE").optional();
 const lineSchema = z.object({ productId: id, lotNumber: safeText(80), expiresAt, acceptedQuantity: quantity, rejectedQuantity: quantity, unitCost, rejectionReason: safeText(250).optional() }).strict()
   .refine(value => value.acceptedQuantity + value.rejectedQuantity > 0, "EMPTY_LINE")
   .refine(value => value.rejectedQuantity === 0 || Boolean(value.rejectionReason), "REJECTION_REASON_REQUIRED");
@@ -29,7 +32,7 @@ export async function POST(request: Request) {
       const existing = await transaction.goodsReceipt.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: receiptResult });
       if (existing) {
         if (existing.items.some(item => item.lot === null)) throw new HttpError(409, "IDEMPOTENCY_KEY_CONFLICT");
-        const recorded = existing.items.map(item => ({ productId: item.productId, lotNumber: item.lot!.lotNumber, expiresAt: item.lot!.expiresAt?.toISOString().slice(0, 10) ?? null, acceptedQuantity: item.acceptedQuantity, rejectedQuantity: item.rejectedQuantity, unitCost: item.unitCost.toString() })).sort((a,b) => `${a.productId}\0${a.lotNumber}`.localeCompare(`${b.productId}\0${b.lotNumber}`));
+        const recorded = existing.items.map(item => ({ productId: item.productId, lotNumber: item.lot!.lotNumber, expiresAt: item.lot!.expiresAt?.toISOString().slice(0, 10) ?? null, acceptedQuantity: item.acceptedQuantity, rejectedQuantity: item.rejectedQuantity, unitCost: item.unitCost.toFixed(2) })).sort((a,b) => `${a.productId}\0${a.lotNumber}`.localeCompare(`${b.productId}\0${b.lotNumber}`));
         const requested = input.lines.map(line => ({ productId: line.productId, lotNumber: line.lotNumber, expiresAt: line.expiresAt ?? null, acceptedQuantity: line.acceptedQuantity, rejectedQuantity: line.rejectedQuantity, unitCost: line.unitCost.toFixed(2) })).sort((a,b) => `${a.productId}\0${a.lotNumber}`.localeCompare(`${b.productId}\0${b.lotNumber}`));
         if (existing.warehouseId !== input.warehouseId || existing.receivingLocationId !== input.receivingLocationId || existing.purchaseOrder.supplierId !== input.supplierId || existing.supplierDocumentNumber !== input.supplierDocumentNumber || JSON.stringify(recorded) !== JSON.stringify(requested)) throw new HttpError(409, "IDEMPOTENCY_KEY_CONFLICT");
         return { receipt: existing, replayed: true as const };
