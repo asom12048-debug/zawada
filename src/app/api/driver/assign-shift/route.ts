@@ -17,9 +17,36 @@ export async function POST(request: Request) {
       throw new HttpError(415, "UNSUPPORTED_MEDIA_TYPE");
     }
     const input = schema.parse(await request.json());
-    const shift = await prisma.$transaction(async tx => {
+    const result = await prisma.$transaction(async tx => {
       const driver = await tx.user.findFirst({ where: { id: input.driverId, role: "DRIVER" }, select: { id: true } });
       if (!driver) throw new HttpError(400, "INVALID_DRIVER");
+
+      // A previous assignment may have committed while its HTTP response was lost.
+      // Recognize the exact already-assigned order set without incrementing the shift twice.
+      const assigned = await tx.order.findMany({
+        where: { id: { in: input.orderIds } },
+        select: {
+          id: true,
+          status: true,
+          shiftId: true,
+          shift: { select: { driverId: true } },
+          deliveryStop: { select: { run: { select: { driverId: true } } } },
+        },
+      });
+      const assignedShiftIds = new Set(assigned.map(order => order.shiftId).filter((value): value is string => Boolean(value)));
+      const alreadyAssigned = assigned.length === input.orderIds.length
+        && assignedShiftIds.size === 1
+        && assigned.every(order =>
+          ["LOADED_ON_VEHICLE", "DELIVERED_PAID", "DELIVERED_CREDIT"].includes(order.status)
+          && order.shift?.driverId === driver.id
+          && order.deliveryStop?.run.driverId === driver.id
+          && Boolean(order.shiftId)
+        );
+      if (alreadyAssigned) {
+        const existingShift = await tx.driverShift.findUnique({ where: { id: [...assignedShiftIds][0] } });
+        if (!existingShift || existingShift.driverId !== driver.id) throw new HttpError(409, "ORDER_ASSIGNMENT_CONFLICT");
+        return { shift: existingShift, replayed: true as const };
+      }
 
       const orders = await tx.order.findMany({
         where: { id: { in: input.orderIds }, status: "PENDING_PROCUREMENT", shiftId: null },
@@ -70,15 +97,16 @@ export async function POST(request: Request) {
       });
       if (updated.count !== input.orderIds.length) throw new HttpError(409, "ORDER_ASSIGNMENT_CONFLICT");
 
-      return activeShift;
+      return { shift: activeShift, replayed: false as const };
     }, { isolationLevel: "Serializable" });
 
     return apiSuccess({
-      shiftId: shift.id,
-      driverId: shift.driverId,
-      status: shift.status,
-      totalLoadedValue: shift.totalLoadedValue.toString(),
-    }, { request, status: 201 });
+      shiftId: result.shift.id,
+      driverId: result.shift.driverId,
+      status: result.shift.status,
+      totalLoadedValue: result.shift.totalLoadedValue.toString(),
+      replayed: result.replayed,
+    }, { request, status: result.replayed ? 200 : 201 });
   } catch (error) {
     return apiError(error, request);
   }

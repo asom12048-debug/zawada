@@ -18,13 +18,13 @@ const sections = {
  field: [{ href: "/driver", label: "الوردية والتسليم", icon: "truck" }, { href: "/driver/locations", label: "مواقع المحلات", icon: "box" }],
 } satisfies Record<string, React.ComponentProps<typeof HasadWorkspace>["links"]>;
 export default async function OperationsFixture({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
- if (process.env.PLAYWRIGHT_E2E !== "1") notFound();
+ if (process.env.NODE_ENV === "production" || process.env.PLAYWRIGHT_E2E !== "1") notFound();
  const kind = (await searchParams).kind;
  if (kind !== "admin" && kind !== "accounting" && kind !== "field") notFound();
  const gps = deliveryDirections({ latitude: 31.9, longitude: 35.2 });
  const isField = kind === "field";
  const isAccounting = kind === "accounting";
- return <HasadWorkspace title={isField ? "مساحة المندوب" : isAccounting ? "الحسابات والتسويات" : "واجهة التشغيل"} brand={isField ? "زوّادة | العمل الميداني" : isAccounting ? "حصاد | الحسابات" : "حصاد | مساحة العمل"} links={sections[kind]}>
+ return <HasadWorkspace title={isField ? "مساحة المندوب" : isAccounting ? "الحسابات والتسويات" : "واجهة التشغيل"} brand={isField ? "زوّادة | العمل الميداني" : isAccounting ? "زوّادة | الحسابات" : "زوّادة | مساحة العمل"} links={sections[kind]}>
   <section className="shop-ops"><h1>واجهة اختبار الجوال</h1>{isAccounting && <section className="card">
     <p className="eyebrow">مؤشرات توضيحية للاختبار فقط</p><h2>ملخص العمل المالي</h2>
     <dl className="shop-ops-meta"><div><dt>ذمم تحتاج مراجعة</dt><dd>١٢ طلبًا</dd></div><div><dt>مبالغ للمطابقة</dt><dd><bdi>٤٬٨٥٠ ₪</bdi></dd></div><div><dt>ورديات مفتوحة</dt><dd>٣ ورديات</dd></div></dl>

@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiData } from "@/lib/api-response";
 import { receiptErrorMessage } from "@/lib/operation-error-messages";
+import { idempotencyAttemptFor, type IdempotencyAttempt } from "@/lib/idempotency-attempt";
 
 type Option = { id: string; name: string; meta?: string };
 type WarehouseOption = Option & { locations: Option[] };
@@ -17,6 +18,8 @@ export function GoodsReceiptForm({ suppliers, products, warehouses }: { supplier
   const [lines, setLines] = useState<Line[]>([emptyLine()]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const attempt = useRef<IdempotencyAttempt | null>(null);
+  const attemptStorageKey = "zawada-goods-receipt-attempt";
   const locations = useMemo(() => warehouses.find(w => w.id === warehouseId)?.locations ?? [], [warehouses, warehouseId]);
 
   function patch(index: number, value: Partial<Line>) {
@@ -32,15 +35,21 @@ export function GoodsReceiptForm({ suppliers, products, warehouses }: { supplier
     setBusy(true);
     setMessage("");
     try {
-      const payload = {
+      const intent = {
         supplierId: String(formData.get("supplierId") ?? ""),
         warehouseId,
         receivingLocationId: String(formData.get("receivingLocationId") ?? ""),
         supplierDocumentNumber: String(formData.get("supplierDocumentNumber") ?? "").trim(),
         notes: String(formData.get("notes") ?? "").trim() || undefined,
-        idempotencyKey: crypto.randomUUID(),
         lines: lines.map(line => ({ ...line, expiresAt: line.expiresAt || undefined, rejectionReason: line.rejectionReason.trim() || undefined })),
       };
+      const signature = JSON.stringify(intent);
+      let saved: IdempotencyAttempt | null = null;
+      try { saved = JSON.parse(sessionStorage.getItem(attemptStorageKey) ?? "null"); } catch {}
+      const currentAttempt = idempotencyAttemptFor(attempt.current ?? saved, signature, () => crypto.randomUUID());
+      attempt.current = currentAttempt;
+      try { sessionStorage.setItem(attemptStorageKey, JSON.stringify(currentAttempt)); } catch {}
+      const payload = { ...intent, idempotencyKey: currentAttempt.key };
       const response = await fetch("/api/admin/warehouse/receipts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -50,6 +59,8 @@ export function GoodsReceiptForm({ suppliers, products, warehouses }: { supplier
       const data = apiData<ReceiptResult>(result);
       setMessage(`تم ترحيل سند الاستلام ${data.number ?? ""} وتحديث المخزون.`);
       setLines([emptyLine()]);
+      attempt.current = null;
+      try { sessionStorage.removeItem(attemptStorageKey); } catch {}
       router.refresh();
     } catch {
       setMessage("تعذر الاتصال بالخدمة. لم يتم ترحيل الاستلام.");
@@ -79,7 +90,7 @@ export function GoodsReceiptForm({ suppliers, products, warehouses }: { supplier
             <div><label htmlFor={`receipt-expiry-${index}`}>تاريخ الانتهاء</label><input id={`receipt-expiry-${index}`} type="date" value={line.expiresAt} onChange={e => patch(index, { expiresAt: e.target.value })}/></div>
             <div><label htmlFor={`receipt-accepted-${index}`}>الكمية المقبولة</label><input id={`receipt-accepted-${index}`} type="number" min="0" step="1" required value={line.acceptedQuantity} onChange={e => patch(index, { acceptedQuantity: Number(e.target.value) })}/></div>
             <div><label htmlFor={`receipt-rejected-${index}`}>الكمية المرفوضة</label><input id={`receipt-rejected-${index}`} type="number" min="0" step="1" value={line.rejectedQuantity} onChange={e => patch(index, { rejectedQuantity: Number(e.target.value) })}/></div>
-            <div><label htmlFor={`receipt-cost-${index}`}>تكلفة الوحدة بالشيكل</label><input id={`receipt-cost-${index}`} type="number" min="0" step="0.01" required value={line.unitCost} onChange={e => patch(index, { unitCost: Number(e.target.value) })}/></div>
+            <div><label htmlFor={`receipt-cost-${index}`}>تكلفة الوحدة بالشيكل</label><input id={`receipt-cost-${index}`} type="number" min="0" step="0.0001" required value={line.unitCost} onChange={e => patch(index, { unitCost: Number(e.target.value) })}/></div>
             {line.rejectedQuantity > 0 && <div className="line-wide"><label htmlFor={`receipt-reason-${index}`}>سبب الرفض</label><input id={`receipt-reason-${index}`} required value={line.rejectionReason} onChange={e => patch(index, { rejectionReason: e.target.value })}/></div>}
             <button type="button" className="btn btn-danger-outline" disabled={busy} onClick={() => remove(index)}>حذف الصنف</button>
           </fieldset>

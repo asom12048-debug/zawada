@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiErrorCode, apiErrorMessage } from "@/lib/api-response";
+import { idempotencyAttemptFor, type IdempotencyAttempt } from "@/lib/idempotency-attempt";
 
 type OrderCard = { id: string; store: string; city: string; createdAt: string; status: string; fulfillmentStatus?: string; warehouseId?: string; items: { name: string; sku: string; quantity: number }[] };
 type Warehouse = { id: string; name: string };
@@ -21,6 +22,7 @@ export function FulfillmentBoard({ orders, warehouses }: { orders: OrderCard[]; 
   const [warehouseByOrder, setWarehouseByOrder] = useState<Record<string, string>>({});
   const [filter, setFilter] = useState<Filter>("ALL");
   const [query, setQuery] = useState("");
+  const attempts = useRef<Record<string, IdempotencyAttempt>>({});
 
   const counts = useMemo(() => ({ ALL: orders.length, WAITING: orders.filter((order) => stage(order) === "WAITING").length, RESERVED: orders.filter((order) => stage(order) === "RESERVED").length, PICKED: orders.filter((order) => stage(order) === "PICKED").length }), [orders]);
   const visibleOrders = useMemo(() => orders.filter((order) => { const matchesStage = filter === "ALL" || stage(order) === filter; const term = query.trim().toLocaleLowerCase("ar"); const matchesSearch = !term || order.store.toLocaleLowerCase("ar").includes(term) || order.city.toLocaleLowerCase("ar").includes(term) || order.id.toLowerCase().includes(term) || order.items.some((item) => item.name.toLocaleLowerCase("ar").includes(term) || item.sku.toLowerCase().includes(term)); return matchesStage && matchesSearch; }), [filter, orders, query]);
@@ -31,13 +33,24 @@ export function FulfillmentBoard({ orders, warehouses }: { orders: OrderCard[]; 
     if (!warehouseId) { setMessages((value) => ({ ...value, [orderId]: { tone: "error", text: "لا يوجد مستودع فعال لتنفيذ الطلب." } })); return; }
     setBusy(orderId); setMessages((value) => ({ ...value, [orderId]: { tone: "success", text: "" } }));
     try {
-      const response = await fetch(`/api/admin/warehouse/orders/${orderId}/${action}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ warehouseId, idempotencyKey: crypto.randomUUID() }) });
+      const storageKey = `zawada-fulfillment-attempt:${orderId}:${action}`;
+      const slot = `${orderId}:${action}`;
+      const intent = { warehouseId };
+      const signature = JSON.stringify(intent);
+      let saved: IdempotencyAttempt | null = null;
+      try { saved = JSON.parse(sessionStorage.getItem(storageKey) ?? "null"); } catch {}
+      const attempt = idempotencyAttemptFor(attempts.current[slot] ?? saved, signature, () => crypto.randomUUID());
+      attempts.current[slot] = attempt;
+      try { sessionStorage.setItem(storageKey, JSON.stringify(attempt)); } catch {}
+      const response = await fetch(`/api/admin/warehouse/orders/${orderId}/${action}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...intent, idempotencyKey: attempt.key }) });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
         const code = apiErrorCode(result);
         const text = code === "INSUFFICIENT_STOCK" ? "المخزون غير كافٍ لتنفيذ الطلب بالكميات المطلوبة." : code === "INVALID_STATE" ? "تغيرت حالة الطلب ولا تسمح بهذه العملية. حدّث الصفحة وراجع الحالة." : code === "ORDER_NOT_FOUND" || code === "P2025" ? "لم يعد الطلب موجودًا أو لم يعد متاحًا للتنفيذ." : code === "FORBIDDEN" ? "لا تملك الصلاحية اللازمة لتنفيذ هذه العملية." : code === "VALIDATION_ERROR" ? "بيانات عملية التجهيز غير صالحة. راجع المستودع والطلب." : apiErrorMessage(result, "تعذر تنفيذ العملية. لم يتم تسجيل تغيير على الطلب.");
         setMessages((value) => ({ ...value, [orderId]: { tone: "error", text } })); return;
       }
+      delete attempts.current[slot];
+      try { sessionStorage.removeItem(storageKey); } catch {}
       setMessages((value) => ({ ...value, [orderId]: { tone: "success", text: action === "reserve" ? "تم حجز المخزون بنجاح." : "تم تجهيز الطلب ونقل الكميات إلى منطقة الجاهز." } })); router.refresh();
     } catch { setMessages((value) => ({ ...value, [orderId]: { tone: "error", text: "تعذر الاتصال بالخدمة. لم يتم تأكيد العملية ويمكن إعادة المحاولة بأمان." } })); } finally { setBusy(undefined); }
   }

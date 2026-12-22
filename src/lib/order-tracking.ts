@@ -1,0 +1,7 @@
+export const ORDER_TRACKING_RANK: Readonly<Record<string, number>> = {
+  PENDING_PROCUREMENT: 0,
+  LOADED_ON_VEHICLE: 1,
+  DELIVERED_PAID: 2,
+  DELIVERED_CREDIT: 2,
+  POSTPONED_CLOSED: 0,
+};

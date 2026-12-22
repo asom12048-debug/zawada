@@ -94,6 +94,9 @@ async function success<T>(response: Response, status: number): Promise<T> {
         // Mirror the warehouse board: each order is loaded and linked from its
         // own card, so each assignment call must reuse the driver's open shift.
         const firstAssignment = await success<{ shiftId: string }>(await assignTo(driver.id, [orders[0].id]), 201);
+        const firstReplay = await success<{ shiftId: string; replayed: boolean }>(await assignTo(driver.id, [orders[0].id]), 200);
+        expect(firstReplay).toMatchObject({ shiftId: firstAssignment.shiftId, replayed: true });
+        expect((await tx.driverShift.findUniqueOrThrow({ where: { id: firstAssignment.shiftId } })).totalLoadedValue.toString()).toBe("20");
         const secondAssignment = await success<{ shiftId: string }>(await assignTo(driver.id, [orders[1].id]), 201);
         expect(secondAssignment.shiftId).toBe(firstAssignment.shiftId);
         const { shiftId } = firstAssignment;

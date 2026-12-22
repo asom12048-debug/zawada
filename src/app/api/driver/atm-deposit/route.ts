@@ -1,6 +1,7 @@
 import { apiSuccess } from "@/lib/api-response";
 import { apiError, HttpError, requireRole } from "@/lib/authorize";
 import { D } from "@/lib/money";
+import { hasCentPrecision } from "@/lib/money-precision";
 import { prisma } from "@/lib/prisma";
 import { securityAudit } from "@/lib/security-audit";
 import { z } from "zod";
@@ -24,7 +25,7 @@ const receiptUrl = z.string().url().max(2048).superRefine((value, context) => {
 });
 const schema = z.object({
   shiftId: z.string().min(1).max(128),
-  amount: z.number().finite().positive().max(1_000_000),
+  amount: z.number().finite().positive().max(1_000_000).refine(value => hasCentPrecision(value), "INVALID_MONEY_PRECISION"),
   receiptImageUrl: receiptUrl,
   idempotencyKey: z.string().uuid(),
 }).strict();

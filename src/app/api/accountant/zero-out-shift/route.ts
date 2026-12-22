@@ -4,9 +4,10 @@ import { D, money } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { isPrismaCode, withTransactionRetry } from "@/lib/prisma-errors";
 import { securityAudit } from "@/lib/security-audit";
+import { hasCentPrecision } from "@/lib/money-precision";
 import { z } from "zod";
 
-const settlementAmount = z.number().finite().nonnegative().max(1_000_000).refine(value => Number.isInteger(value * 100), "INVALID_MONEY_PRECISION");
+const settlementAmount = z.number().finite().nonnegative().max(1_000_000).refine(value => hasCentPrecision(value), "INVALID_MONEY_PRECISION");
 const schema = z.object({ shiftId: z.string().cuid(), cashHandedToAccountant: settlementAmount, idempotencyKey: z.string().uuid() }).strict();
 const shiftResult = { id: true, status: true, varianceAmount: true, closedAt: true } as const;
 

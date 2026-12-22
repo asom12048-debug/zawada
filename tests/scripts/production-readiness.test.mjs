@@ -25,6 +25,19 @@ test("production env validation rejects placeholders, superusers, and missing TL
   assert.match(result.stderr, /placeholder/);
 });
 
+test("production env validation rejects test and demo bypass flags", () => {
+  for (const [name, value] of [
+    ["PLAYWRIGHT_E2E", "1"],
+    ["RUN_DB_E2E", "true"],
+    ["ZAWADA_E2E_DESTRUCTIVE", "true"],
+    ["ALLOW_DEMO_SEED", "true"],
+  ]) {
+    const result = run({ ...validBase, [name]: value });
+    assert.notEqual(result.status, 0, `${name} must fail production validation`);
+    assert.match(result.stderr, new RegExp(`${name} must not be enabled in production`));
+  }
+});
+
 test("production env validation accepts separate least-privilege TLS roles", () => {
   const result = run(validBase);
   assert.equal(result.status, 0, result.stderr);

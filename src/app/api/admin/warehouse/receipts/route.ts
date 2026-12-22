@@ -3,30 +3,20 @@ import { apiSuccess } from "@/lib/api-response";
 import { apiError, HttpError, requireRole } from "@/lib/authorize";
 import { prisma } from "@/lib/prisma";
 import { securityAudit } from "@/lib/security-audit";
+import { hasUnitCostPrecision } from "@/lib/money-precision";
+import { endOfBusinessDateKey } from "@/lib/business-calendar";
 import { z } from "zod";
 
 const id = z.string().cuid();
 const safeText = (max: number) => z.string().trim().min(1).max(max).refine(value => !/[\u0000-\u001f\u007f]/.test(value), "CONTROL_CHARACTERS_NOT_ALLOWED");
 const quantity = z.number().int().min(0).max(1_000_000);
-const unitCost = z.number().finite().nonnegative().max(1_000_000).refine(value => Number.isInteger(value * 100), "INVALID_MONEY_PRECISION");
-const expiryTimeZone = "Asia/Hebron";
-
+const unitCost = z.number().finite().nonnegative().max(1_000_000).refine(value => hasUnitCostPrecision(value), "INVALID_MONEY_PRECISION");
 function endOfExpiryDate(value: string): Date | null {
-  const [year, month, day] = value.split("-").map(Number);
-  const calendarDate = new Date(Date.UTC(year, month - 1, day));
-  if (Number.isNaN(calendarDate.getTime()) || calendarDate.toISOString().slice(0, 10) !== value) return null;
-
-  const probe = new Date(Date.UTC(year, month - 1, day, 12));
-  const offsetLabel = new Intl.DateTimeFormat("en-US", {
-    timeZone: expiryTimeZone,
-    timeZoneName: "longOffset",
-  }).formatToParts(probe).find(part => part.type === "timeZoneName")?.value;
-  const offset = offsetLabel?.match(/^GMT([+-])(\d{2}):(\d{2})$/);
-  if (!offset) return null;
-
-  const direction = offset[1] === "+" ? 1 : -1;
-  const offsetMs = direction * (Number(offset[2]) * 60 + Number(offset[3])) * 60_000;
-  return new Date(Date.UTC(year, month - 1, day + 1) - offsetMs - 1);
+  try {
+    return endOfBusinessDateKey(value);
+  } catch {
+    return null;
+  }
 }
 
 const expiresAt = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
@@ -52,11 +42,21 @@ export async function POST(request: Request) {
       const existing = await transaction.goodsReceipt.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: receiptResult });
       if (existing) {
         if (existing.items.some(item => item.lot === null)) throw new HttpError(409, "IDEMPOTENCY_KEY_CONFLICT");
-        const recorded = existing.items.map(item => ({ productId: item.productId, lotNumber: item.lot!.lotNumber, expiresAt: item.lot!.expiresAt?.toISOString().slice(0, 10) ?? null, acceptedQuantity: item.acceptedQuantity, rejectedQuantity: item.rejectedQuantity, unitCost: item.unitCost.toFixed(2) })).sort((a,b) => `${a.productId}\0${a.lotNumber}`.localeCompare(`${b.productId}\0${b.lotNumber}`));
-        const requested = input.lines.map(line => ({ productId: line.productId, lotNumber: line.lotNumber, expiresAt: line.expiresAt ?? null, acceptedQuantity: line.acceptedQuantity, rejectedQuantity: line.rejectedQuantity, unitCost: line.unitCost.toFixed(2) })).sort((a,b) => `${a.productId}\0${a.lotNumber}`.localeCompare(`${b.productId}\0${b.lotNumber}`));
+        const recorded = existing.items.map(item => ({ productId: item.productId, lotNumber: item.lot!.lotNumber, expiresAt: item.lot!.expiresAt?.toISOString().slice(0, 10) ?? null, acceptedQuantity: item.acceptedQuantity, rejectedQuantity: item.rejectedQuantity, unitCost: item.unitCost.toFixed(4) })).sort((a,b) => `${a.productId}\0${a.lotNumber}`.localeCompare(`${b.productId}\0${b.lotNumber}`));
+        const requested = input.lines.map(line => ({ productId: line.productId, lotNumber: line.lotNumber, expiresAt: line.expiresAt ?? null, acceptedQuantity: line.acceptedQuantity, rejectedQuantity: line.rejectedQuantity, unitCost: line.unitCost.toFixed(4) })).sort((a,b) => `${a.productId}\0${a.lotNumber}`.localeCompare(`${b.productId}\0${b.lotNumber}`));
         if (existing.warehouseId !== input.warehouseId || existing.receivingLocationId !== input.receivingLocationId || existing.purchaseOrder.supplierId !== input.supplierId || existing.supplierDocumentNumber !== input.supplierDocumentNumber || JSON.stringify(recorded) !== JSON.stringify(requested)) throw new HttpError(409, "IDEMPOTENCY_KEY_CONFLICT");
         return { receipt: existing, replayed: true as const };
       }
+      const duplicateDocument = await transaction.goodsReceipt.findFirst({
+        where: {
+          warehouseId: input.warehouseId,
+          supplierDocumentNumber: input.supplierDocumentNumber,
+          purchaseOrder: { supplierId: input.supplierId },
+        },
+        select: { id: true },
+      });
+      if (duplicateDocument) throw new HttpError(409, "SUPPLIER_DOCUMENT_ALREADY_RECEIVED");
+
       const location = await transaction.warehouseLocation.findFirst({ where: { id: input.receivingLocationId, warehouseId: input.warehouseId, warehouse: { status: "ACTIVE" }, type: "RECEIVING", isActive: true }, select: { id: true } });
       if (!location) throw new HttpError(400, "INVALID_RECEIVING_LOCATION");
       const supplier = await transaction.supplier.findUnique({ where: { id: input.supplierId }, select: { id: true } });

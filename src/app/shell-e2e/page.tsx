@@ -9,7 +9,7 @@ const links = [
 ];
 
 export default function ShellE2EPage() {
-  if (process.env.PLAYWRIGHT_E2E !== "1") notFound();
+  if (process.env.NODE_ENV === "production" || process.env.PLAYWRIGHT_E2E !== "1") notFound();
   return <Shell title="اختبار الواجهة الاحترافية" links={links}>
     <section className="card"><h2>محتوى اختبار متجاوب</h2><p>تتحقق هذه الصفحة من سلوك الغلاف والتنقل على أحجام الهاتف.</p></section>
     <div className="table-scroll" data-testid="wide-table-region" tabIndex={0} aria-label="جدول اختبار قابل للتمرير أفقيًا">

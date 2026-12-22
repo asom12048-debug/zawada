@@ -4,11 +4,12 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ReceiptIcon } from "./ui/icons";
 import { apiData, apiErrorMessage } from "@/lib/api-response";
+import { retailerCartStorageKey, retailerReorderResultStorageKey } from "@/lib/retailer-cart-storage";
 
 type ReorderItem = { productId: string; quantity: number };
 type AvailableProduct = { id: string };
 
-export function ReorderButton({ items }: { items: ReorderItem[] }) {
+export function ReorderButton({ items, scope }: { items: ReorderItem[]; scope: string }) {
   const [busy, setBusy] = useState(false);
 
   async function prepareReorder() {
@@ -34,8 +35,8 @@ export function ReorderButton({ items }: { items: ReorderItem[] }) {
         return result;
       }, {});
 
-      localStorage.setItem("jit-retailer-cart", JSON.stringify(cart));
-      sessionStorage.setItem("jit-reorder-result", JSON.stringify({
+      localStorage.setItem(retailerCartStorageKey(scope), JSON.stringify(cart));
+      sessionStorage.setItem(retailerReorderResultStorageKey(scope), JSON.stringify({
         addedKinds: availableItems.length,
         addedUnits: availableItems.reduce((sum, item) => sum + Math.min(Math.max(item.quantity, 1), 99), 0),
         unavailableCount,

@@ -11,7 +11,7 @@ import { HasadWorkspace } from "@/components/hasad-workspace";
 export const dynamic = "force-dynamic";
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
  await requireRole(["ADMIN"]);
- return <HasadWorkspace title="مركز التحكم" brand="حصاد | الإدارة" links={[
+ return <HasadWorkspace title="مركز التحكم" brand="زوّادة | الإدارة" links={[
   { href: "/admin", label: "لوحة المؤشرات", icon: "home" },
   { href: "/admin/staff", label: "إدارة الموظفين", icon: "shield" },
   { href: "/admin/password-recovery", label: "إدارة كلمات المرور", icon: "shield" },

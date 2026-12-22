@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { D, nis } from "@/lib/money";
 import { unlockedReward } from "@/lib/reward-unlock";
+import { businessDateKey, startOfBusinessDateKey } from "@/lib/business-calendar";
 import { BoxIcon, ChartIcon, ReceiptIcon, SparkIcon, TruckIcon } from "./ui/icons";
 import "./retailer-dashboard-metrics.css";
 
@@ -8,12 +9,13 @@ export async function RetailerDashboardMetrics({ ownerId }: { ownerId: string })
   const store = await prisma.retailerStore.findUnique({ where: { ownerId }, select: { id: true, isActive: true, shopName: true, cashbackBalance: true } });
   if (!store?.isActive) return null;
   const now = new Date();
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const monthKey = businessDateKey(now).slice(0, 7) + "-01";
+  const startOfMonth = startOfBusinessDateKey(monthKey);
   const [credit, monthOrders, pending, paid] = await Promise.all([
     unlockedReward(store.id),
     prisma.order.count({ where: { retailerId: store.id, createdAt: { gte: startOfMonth } } }),
     prisma.order.count({ where: { retailerId: store.id, status: "PENDING_PROCUREMENT" } }),
-    prisma.order.aggregate({ where: { retailerId: store.id, status: "DELIVERED_PAID" }, _sum: { subtotalAmount: true } }),
+    prisma.order.aggregate({ where: { retailerId: store.id, status: { in: ["DELIVERED_PAID", "DELIVERED_CREDIT"] } }, _sum: { subtotalAmount: true } }),
   ]);
   const secondary = [
     { label: "مشتريات مسلّمة", value: nis(D(paid._sum.subtotalAmount ?? 0)), active: D(paid._sum.subtotalAmount ?? 0).gt(0), Icon: ChartIcon },

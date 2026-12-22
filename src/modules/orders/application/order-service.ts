@@ -5,6 +5,7 @@ import { OrderUseCaseError } from "./order-errors";
 import type { OrderRepository } from "./order-repository-port";
 import type { OrderTransactionRunner } from "./order-transaction-port";
 import { exceedsDailySpend } from "../domain/order-limits";
+import { startOfBusinessDay } from "@/lib/business-calendar";
 import { priceOrder, type PricingArithmetic, type PricingDecimal } from "../domain/order-pricing";
 
 export type CreateOrderInput = z.infer<typeof createOrderRequestSchema>;
@@ -35,7 +36,7 @@ export function createOrderService<TOrder extends { id: string }, T extends Orde
           return { order: existing, replayed: true as const };
         }
         const now = new Date();
-        const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const dayStart = startOfBusinessDay(now);
         const activity = await tx.getActivity(store.id, dayStart);
         assertOrderEligibility({ dailyCount: activity.dailyCount, dailyLimit: store.dailyOrderLimit, lastOrderAt: activity.lastOrderAt, cooldownMinutes: store.orderCooldownMinutes, now, items: input.items });
         const ids = [...new Set(input.items.map(item => item.productId))];

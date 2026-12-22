@@ -43,7 +43,7 @@ async function signInDemo(page: Page, email: string, destination: string) {
 }
 
 test("Hasad mobile: real login, storefront, catalog, cart, wallet and statement", async ({ page }, info) => {
-  test.skip(info.project.name !== "mobile-chrome", "mobile comparison only");
+  test.skip(info.project.name !== "chromium-390", "mobile comparison uses the 390px Chrome project and captures 320px as a comparison");
   test.setTimeout(150_000);
   await page.goto("/login?callbackUrl=%2Fretailer");
   await expect(page.getByRole("button", { name: "تسجيل الدخول", exact: true })).toBeVisible();
@@ -78,7 +78,7 @@ test("Hasad mobile: real login, storefront, catalog, cart, wallet and statement"
 });
 
 test("Hasad mobile: real admin catalog", async ({ page }, info) => {
-  test.skip(info.project.name !== "mobile-chrome", "mobile comparison only");
+  test.skip(info.project.name !== "chromium-390", "mobile comparison uses the 390px Chrome project and captures 320px as a comparison");
   test.setTimeout(90_000);
   await page.goto("/login?callbackUrl=%2Fadmin%2Fproducts");
   await signInDemo(page, "admin@jit.ps", "/admin/products");

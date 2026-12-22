@@ -19,9 +19,9 @@ export function Shell({ title, links, children }: { title: string; links: { href
       <a className="skip-link" href="#main-content">انتقل إلى المحتوى</a>
       <header className="topbar">
         <div className="shell-container topbar-inner">
-          <Link href="/" className="brand" aria-label="JIT فلسطين، الصفحة الرئيسية">
-            <span className="brand-mark" aria-hidden="true"><span>J</span></span>
-            <span><strong>JIT فلسطين</strong><small>تشغيل موثوق لسلسلة التوزيع</small></span>
+          <Link href="/" className="brand" aria-label="زوّادة، الصفحة الرئيسية">
+            <span className="brand-mark" aria-hidden="true"><span>Z</span></span>
+            <span><strong>زوّادة</strong><small>تشغيل موثوق لسلسلة التوزيع</small></span>
           </Link>
           <div className="topbar-actions">
             <span className="trust-chip"><ShieldIcon width={16}/><span>جلسة محمية</span></span>
@@ -43,7 +43,7 @@ export function Shell({ title, links, children }: { title: string; links: { href
         </nav>
       </header>
       <main id="main-content" className="shell-container page-content" tabIndex={-1}>{children}</main>
-      <footer className="app-footer shell-container"><span>JIT فلسطين</span><span>تشغيل موثوق للتجارة اليومية</span></footer>
+      <footer className="app-footer shell-container"><span>زوّادة</span><span>تشغيل موثوق للتجارة اليومية</span></footer>
     </div>
   );
 }

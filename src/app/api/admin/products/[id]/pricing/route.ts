@@ -3,11 +3,12 @@ import { apiSuccess } from "@/lib/api-response";
 import { apiError, HttpError, requireRole } from "@/lib/authorize";
 import { prisma } from "@/lib/prisma";
 import { securityAudit } from "@/lib/security-audit";
+import { hasCentPrecision } from "@/lib/money-precision";
 import { z } from "zod";
 
-const percentage = z.number().finite().min(0).max(100).refine(value => Number.isInteger(value * 100), "INVALID_PERCENTAGE_PRECISION");
+const percentage = z.number().finite().min(0).max(100).refine(value => hasCentPrecision(value), "INVALID_PERCENTAGE_PRECISION");
 const schema = z.object({
-  wholesalePrice: z.number().finite().positive().max(1_000_000).refine(value => Number.isInteger(value * 100), "INVALID_MONEY_PRECISION"),
+  wholesalePrice: z.number().finite().positive().max(1_000_000).refine(value => hasCentPrecision(value), "INVALID_MONEY_PRECISION"),
   discountPercentage: percentage,
   cashbackPercentage: percentage,
 }).strict().refine(value => value.discountPercentage + value.cashbackPercentage <= 100, "INVALID_TOTAL_INCENTIVE");

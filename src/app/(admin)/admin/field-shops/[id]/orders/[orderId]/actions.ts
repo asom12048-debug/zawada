@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/authorize";
 import { canCorrectOrder, correctionHasLinks, priceCorrection } from "@/lib/admin-order-correction";
 import { D } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
+import { businessDayBounds } from "@/lib/business-calendar";
 
 export async function correctAdminShopOrder(storeId: string, orderId: string, version: string, _state: string, form: FormData) {
  const session = await requireRole(["ADMIN"]);
@@ -32,9 +33,7 @@ export async function correctAdminShopOrder(storeId: string, orderId: string, ve
    const changed = order.items.filter(item => quantities.get(item.id) !== item.quantity);
    if (!changed.length && notes === order.notes) return "ما في تغييرات للحفظ.";
    if (next.finalPayableCod.gt(order.finalPayableCod)) {
-    const date = order.createdAt;
-    const start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-    const end = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+    const { start, end } = businessDayBounds(order.createdAt);
     const sameDay = await tx.order.aggregate({ where: { id: { not: orderId }, retailerId: storeId, createdAt: { gte: start, lt: end } }, _sum: { finalPayableCod: true } });
     if (D(sameDay._sum.finalPayableCod ?? 0).add(next.finalPayableCod).gt(order.retailer.maxDailySpend)) return "التصحيح بتجاوز سقف طلبات المحل لليوم نفسه.";
    }
