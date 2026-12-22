@@ -29,7 +29,7 @@ export default async function AdminShopProfilePage({ params, searchParams }: { p
    <CatalogImage src={`/api/field-shop-photo/${encodeURIComponent(id)}`} alt={`واجهة ${shop.name}`} width={260} height={150} />
    {directionsHref && <a className="btn btn-secondary" href={directionsHref} target="_blank" rel="noopener noreferrer">افتح موقع المحل</a>}
   </div></section>
-  <section className="card shop-ops-table"><h2>طلبات المحل ({new Intl.NumberFormat("ar-PS").format(total)})</h2>
+  <section className="card shop-ops-table"><h2>طلبات المحل ({new Intl.NumberFormat("ar-PS-u-nu-latn").format(total)})</h2>
    {!orders.length ? <p>ما في طلبات بهالصفحة.</p> : <table><thead><tr><th scope="col">الطلب</th><th scope="col">التاريخ</th><th scope="col">الحالة</th><th scope="col">المبلغ النهائي</th></tr></thead><tbody>{orders.map(order => <tr key={order.id}><th scope="row"><Link href={`${path}/orders/${encodeURIComponent(order.id)}`}><bdi>{order.id}</bdi></Link></th><td>{formatDate(order.createdAt)}</td><td>{orderStatusLabel(order.status)}</td><td>{nis(order.finalPayableCod)}</td></tr>)}</tbody></table>}
   </section><nav className="shop-ops-actions" aria-label="صفحات طلبات المحل">{page > 1 && <Link href={`${path}?page=${page - 1}`}>السابق</Link>}<span>صفحة {page}</span>{hasNext && <Link href={`${path}?page=${page + 1}`}>التالي</Link>}</nav>
  </section>;

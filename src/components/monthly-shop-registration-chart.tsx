@@ -3,8 +3,8 @@ import { loadMonthlyShopRegistrations } from "@/lib/monthly-shop-registrations";
 import "./field-shop-charts.css";
 import "./monthly-shop-registration-chart.css";
 
-const count = new Intl.NumberFormat("ar-PS");
-const monthLabel = new Intl.DateTimeFormat("ar-PS", { calendar: "gregory", month: "long", year: "numeric", timeZone: "UTC" });
+const count = new Intl.NumberFormat("ar-PS-u-nu-latn");
+const monthLabel = new Intl.DateTimeFormat("ar-PS-u-nu-latn", { calendar: "gregory", month: "long", year: "numeric", timeZone: "UTC" });
 
 export async function MonthlyShopRegistrationChart() {
  const months = await loadMonthlyShopRegistrations();

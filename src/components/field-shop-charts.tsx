@@ -1,7 +1,7 @@
 import { chartWidths, summarizeShopChart, type ShopChartCounts } from "@/lib/field-shop-chart";
 import "./field-shop-charts.css";
 
-const count = new Intl.NumberFormat("ar-PS");
+const count = new Intl.NumberFormat("ar-PS-u-nu-latn");
 type ChartRow = ShopChartCounts & { id: string; name: string };
 
 function ActivationBar({ values, scale }: { values: ShopChartCounts; scale: bigint }) {

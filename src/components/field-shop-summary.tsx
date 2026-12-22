@@ -3,7 +3,7 @@ import { loadAgentShopTotals } from "@/lib/field-shop-summary";
 import { nis } from "@/lib/money";
 import { FieldShopCharts } from "./field-shop-charts";
 
-const count = new Intl.NumberFormat("ar-PS");
+const count = new Intl.NumberFormat("ar-PS-u-nu-latn");
 
 export async function FieldShopSummary() {
  const agents = await loadAgentShopTotals();

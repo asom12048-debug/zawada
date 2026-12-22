@@ -139,7 +139,7 @@ function OperationsRail({ kind, brand, links, home, current, pathname }: { kind:
   <div id="workspace-navigation" className="ops-nav-panel" data-open={open}>
    <div className="ops-nav-search"><label htmlFor="workspace-search">بحث في أقسام المساحة</label><div><input id="workspace-search" type="search" value={query} maxLength={80} onChange={event => setQuery(event.target.value)} placeholder="مثال: التقارير"/></div></div>
    <nav aria-label="التنقل الرئيسي">{Array.from(groups, ([group, items]) => <div className="ops-nav-group" key={group}><p>{group}</p>{items.map(item => <NavigationLink key={item.href} item={item} current={current} onClick={item.href === pathname ? closeMobile : undefined}/>)}</div>)}</nav>
-   {search && <p className="ops-search-status" role="status">{matches ? `${matches.toLocaleString("ar-PS")} نتيجة` : "ما في أقسام مطابقة."}</p>}
+   {search && <p className="ops-search-status" role="status">{matches ? `${matches.toLocaleString("ar-PS-u-nu-latn")} نتيجة` : "ما في أقسام مطابقة."}</p>}
    <div className="hasad-exit"><LogoutButton/></div>
   </div>
  </aside>;
