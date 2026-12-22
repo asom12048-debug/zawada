@@ -26,6 +26,26 @@ describe("middleware behavioral authorization", () => {
       expect(response.status).toBe(role === "RETAILER" ? 200 : 403);
     }
   });
+  it("allows unauthenticated infrastructure health probes", async () => {
+    for (const path of ["/api/health", "/api/health?mode=live"]) {
+      const response = await request(path, null);
+      expect(response.status).toBe(200);
+    }
+    expect(mocks.getToken).not.toHaveBeenCalled();
+    expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+  it("never exposes E2E-only pages or APIs when NODE_ENV is production", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("PLAYWRIGHT_E2E", "1");
+
+    const api = await request("/api/products", null);
+    expect(api.status).toBe(401);
+
+    const catalog = await request("/catalog-e2e", null);
+    expect(catalog.status).toBe(307);
+    expect(catalog.headers.get("location")).toContain("/login");
+    expect(mocks.fetch).not.toHaveBeenCalled();
+  });
   it("rejects unauthenticated retailer API access before contacting verifier", async () => {
     const response = await request("/api/retailer/orders", null);
     expect(response.status).toBe(401);
@@ -35,8 +55,17 @@ describe("middleware behavioral authorization", () => {
   it.each([
     ["/api/admin", ["ADMIN"]],
     ["/api/admin/products", ["ADMIN"]],
+    ["/api/admin/kpis", ["ADMIN", "ACCOUNTANT"]],
+    ["/api/admin/morning-procurement", ["ADMIN", "ACCOUNTANT"]],
+    ["/api/admin/warehouse/receipts", ["ADMIN", "ACCOUNTANT"]],
+    ["/api/admin/warehouse/orders/ck1234567890123456789012/reserve", ["ADMIN", "ACCOUNTANT"]],
+    ["/api/admin/warehouse/orders/ck1234567890123456789012/pick", ["ADMIN", "ACCOUNTANT"]],
+    ["/api/admin/warehouse/reports/delivery-proofs/export", ["ADMIN", "ACCOUNTANT"]],
+    ["/api/admin/warehouse/reports/delivery-proofs/export-range", ["ADMIN", "ACCOUNTANT"]],
+    ["/api/admin/warehouse/orders/ck1234567890123456789012/load", ["ADMIN"]],
     ["/api/accountant/sales-export", ["ADMIN", "ACCOUNTANT"]],
     ["/api/driver/stops", ["DRIVER"]],
+    ["/api/driver/assign-shift", ["ADMIN", "ACCOUNTANT"]],
     ["/api/retailer/orders", ["RETAILER"]],
     ["/api/orders", ["ADMIN", "RETAILER"]],
   ])("enforces live role matrix on %s", async (path, allowed) => {

@@ -1,11 +1,13 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { BoxIcon, ReceiptIcon, SparkIcon } from "./ui/icons";
 import { CatalogImage } from "./catalog-product-media";
 import { catalogProductPath } from "@/lib/catalog-product-path";
 import { createCartSnapshot, restoreCartSnapshot, type ClearedCartSnapshot } from "@/lib/cart-history";
+import { retailerCartStorageKey, retailerCheckoutAttemptStorageKey, retailerReorderResultStorageKey } from "@/lib/retailer-cart-storage";
+import { idempotencyAttemptFor } from "@/lib/idempotency-attempt";
 import { buildCartLines, buildOrderItems, buildRecommendedCart, calculateCartTotals, cartUnitCount, isCartOverLimit, parseCart, serializeCart, setCartQuantity } from "@/lib/cart";
 
 type Product = { id:string; name:string; category:string; unitSize:string; wholesalePrice:string; discountPercentage:string; cashbackPercentage:string; netPrice:string; imageUrl?:string|null };
@@ -19,9 +21,13 @@ function apiData<T>(body: unknown): T { if(body&&typeof body==="object"&&"ok" in
 function apiMessage(body: unknown,fallback:string){if(body&&typeof body==="object"&&"error" in body){const error=(body as {error?:unknown}).error;if(typeof error==="string")return error;if(error&&typeof error==="object"&&"message" in error&&typeof (error as {message?:unknown}).message==="string")return (error as {message:string}).message}return fallback}
 async function fetchApiData<T>(url:string,fallback:string):Promise<T>{const response=await fetch(url);const body=await response.json();if(!response.ok)throw new Error(apiMessage(body,fallback));return apiData<T>(body)}
 
-export function RetailerStore({ productImages = EMPTY_PRODUCT_IMAGES }: { productImages?: Record<string, string> }){
+export function RetailerStore({ productImages = EMPTY_PRODUCT_IMAGES, scope }: { productImages?: Record<string, string>; scope: string }){
+  const cartKey = retailerCartStorageKey(scope);
+  const reorderResultKey = retailerReorderResultStorageKey(scope);
+  const checkoutAttemptKey = retailerCheckoutAttemptStorageKey(scope);
+  const checkoutAttempt = useRef<{ signature: string; key: string } | null>(null);
   const [products,setProducts]=useState<Product[]>([]); const [insights,setInsights]=useState<Insights|null>(null);
-  const [cart,setCart]=useState<Record<string,number>>({}); const [redeem,setRedeem]=useState(false);
+  const [cart,setCart]=useState<Record<string,number>>({}); const [cartReadyFor,setCartReadyFor]=useState<string|null>(null); const [redeem,setRedeem]=useState(false);
   const [busy,setBusy]=useState(false); const [loading,setLoading]=useState(true); const [loadError,setLoadError]=useState(false);
   const [query,setQuery]=useState(""); const [category,setCategory]=useState("الكل"); const [sort,setSort]=useState<SortKey>("recommended"); const [cartOpen,setCartOpen]=useState(false);
   const [reorderResult,setReorderResult]=useState<ReorderResult|null>(null); const [clearConfirm,setClearConfirm]=useState(false);
@@ -40,8 +46,27 @@ export function RetailerStore({ productImages = EMPTY_PRODUCT_IMAGES }: { produc
     }catch{setLoadError(true);toast.error("تعذر تحميل المنتجات")}
     finally{setLoading(false)}
   },[productImages]);
-  useEffect(()=>{void load();const saved=localStorage.getItem("jit-retailer-cart");if(saved){const restored=parseCart(saved);setCart(restored);if(!Object.keys(restored).length)localStorage.removeItem("jit-retailer-cart")}const rawResult=sessionStorage.getItem("jit-reorder-result");if(rawResult)try{const result=JSON.parse(rawResult) as ReorderResult;setReorderResult(result);sessionStorage.removeItem("jit-reorder-result");toast.success(`تم تجهيز ${result.addedKinds} أصناف في السلة`)}catch{sessionStorage.removeItem("jit-reorder-result")}},[load]);
-  useEffect(()=>{localStorage.setItem("jit-retailer-cart",serializeCart(cart))},[cart]);
+  useEffect(()=>{
+    checkoutAttempt.current=null;
+    void load();
+    const saved=localStorage.getItem(cartKey);
+    if(saved){
+      const restored=parseCart(saved);
+      setCart(restored);
+      if(!Object.keys(restored).length)localStorage.removeItem(cartKey);
+    } else {
+      setCart({});
+    }
+    setCartReadyFor(scope);
+    const rawResult=sessionStorage.getItem(reorderResultKey);
+    if(rawResult)try{
+      const result=JSON.parse(rawResult) as ReorderResult;
+      setReorderResult(result);
+      sessionStorage.removeItem(reorderResultKey);
+      toast.success(`تم تجهيز ${result.addedKinds} أصناف في السلة`);
+    }catch{sessionStorage.removeItem(reorderResultKey)}
+  },[cartKey,load,reorderResultKey,scope]);
+  useEffect(()=>{if(cartReadyFor===scope)localStorage.setItem(cartKey,serializeCart(cart))},[cartKey,cart,cartReadyFor,scope]);
   useEffect(()=>{if(!cartOpen)return;const closeOnEscape=(event:KeyboardEvent)=>{if(event.key==="Escape")setCartOpen(false)};document.addEventListener("keydown",closeOnEscape);return()=>document.removeEventListener("keydown",closeOnEscape)},[cartOpen]);
   const categories=useMemo(()=>["الكل",...Array.from(new Set(products.map(p=>p.category)))],[products]);
   const visible=useMemo(()=>{const rows=products.filter(p=>(category==="الكل"||p.category===category)&&(`${p.name} ${p.category} ${p.unitSize}`.toLowerCase().includes(query.trim().toLowerCase())));return [...rows].sort((a,b)=>sort==="price-asc"?Number(a.netPrice)-Number(b.netPrice):sort==="price-desc"?Number(b.netPrice)-Number(a.netPrice):sort==="cashback"?Number(b.cashbackPercentage)-Number(a.cashbackPercentage):0)},[products,query,category,sort]);
@@ -50,10 +75,34 @@ export function RetailerStore({ productImages = EMPTY_PRODUCT_IMAGES }: { produc
   const {subtotal,total,cashback}=useMemo(()=>calculateCartTotals(lines),[lines]);
   const remaining=insights?Number(insights.remainingDailySpend):null; const overLimit=remaining!==null&&isCartOverLimit(total,remaining);
   function quantity(id:string,next:number){setCart(c=>setCartQuantity(c,id,next))}
-  function clearCart(){const snapshot=createCartSnapshot(cart,redeem);if(!snapshot)return;setClearedSnapshot(snapshot);setCart({});setRedeem(false);setClearConfirm(false);setCartOpen(false);localStorage.removeItem("jit-retailer-cart");toast.success("تم تفريغ السلة",{duration:8000,action:{label:"تراجع",onClick:()=>undoClearCart(snapshot)}})}
-  function undoClearCart(snapshot=clearedSnapshot){const restored=restoreCartSnapshot(snapshot);if(!restored)return;setCart(restored.cart);setRedeem(restored.redeemCashback);setClearedSnapshot(null);localStorage.setItem("jit-retailer-cart",serializeCart(restored.cart));toast.success("تمت استعادة السلة")}
+  function clearCart(){const snapshot=createCartSnapshot(cart,redeem);if(!snapshot)return;setClearedSnapshot(snapshot);setCart({});setRedeem(false);setClearConfirm(false);setCartOpen(false);localStorage.removeItem(cartKey);toast.success("تم تفريغ السلة",{duration:8000,action:{label:"تراجع",onClick:()=>undoClearCart(snapshot)}})}
+  function undoClearCart(snapshot=clearedSnapshot){const restored=restoreCartSnapshot(snapshot);if(!restored)return;setCart(restored.cart);setRedeem(restored.redeemCashback);setClearedSnapshot(null);localStorage.setItem(cartKey,serializeCart(restored.cart));toast.success("تمت استعادة السلة")}
   function smartCart(){setCart(buildRecommendedCart(insights?.recommendations??[]));toast.success("تم تجهيز سلتك المقترحة. يمكنك تعديلها.")}
-  async function checkout(){if(!count||overLimit||busy)return;setBusy(true);try{const response=await fetch("/api/orders",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({items:buildOrderItems(cart),redeemCashback:redeem,idempotencyKey:crypto.randomUUID()})});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(apiMessage(body,"تعذر إرسال الطلب. حاول مجددًا."));setCart({});setCartOpen(false);toast.success("تم إرسال طلبك بنجاح.");await load()}catch(e){toast.error(e instanceof Error?e.message:"تعذر إرسال الطلب. حاول مجددًا.")}finally{setBusy(false)}}
+  async function checkout(){
+    if(!count||overLimit||busy)return;
+    setBusy(true);
+    try{
+      const items=buildOrderItems(cart).sort((a,b)=>a.productId.localeCompare(b.productId));
+      const signature=JSON.stringify({items,redeemCashback:redeem});
+      let saved:{signature:string;key:string}|null=null;
+      try{saved=JSON.parse(sessionStorage.getItem(checkoutAttemptKey)??"null")}catch{}
+      const previous=checkoutAttempt.current??saved;
+      const currentAttempt=idempotencyAttemptFor(previous,signature,()=>crypto.randomUUID());
+      const idempotencyKey=currentAttempt.key;
+      checkoutAttempt.current=currentAttempt;
+      try{sessionStorage.setItem(checkoutAttemptKey,JSON.stringify(checkoutAttempt.current))}catch{}
+      const response=await fetch("/api/orders",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({items,redeemCashback:redeem,idempotencyKey})});
+      const body=await response.json().catch(()=>({}));
+      if(!response.ok||!body.ok)throw new Error(apiMessage(body,"تعذر إرسال الطلب. حاول مجددًا."));
+      if(typeof body.data?.order?.id!=="string")throw new Error("تعذر التحقق من رقم الطلب. أعد المحاولة بنفس السلة.");
+      setCart({});localStorage.removeItem(cartKey);setCartOpen(false);
+      checkoutAttempt.current=null;
+      try{sessionStorage.removeItem(checkoutAttemptKey)}catch{}
+      toast.success("تم إرسال طلبك بنجاح.");
+      await load();
+    }catch(e){toast.error(e instanceof Error?e.message:"تعذر إرسال الطلب. حاول مجددًا.")}
+    finally{setBusy(false)}
+  }
   if(loading)return <StoreSkeleton/>;
   if(loadError)return <section className="catalog-error" role="alert" aria-labelledby="catalog-error-title"><div className="catalog-error-icon" aria-hidden="true">!</div><p className="eyebrow">تعذر تحميل المنتجات</p><h2 id="catalog-error-title">تعذر تحميل الصفحة</h2><p>تحقق من اتصالك وحاول مجددًا.</p><div className="catalog-error-safe"><strong>سلتك محفوظة</strong><span>لن تفقد المنتجات والكميات المحفوظة على جهازك.</span></div><div className="catalog-error-actions"><button className="btn btn-primary" type="button" onClick={()=>void load()}>إعادة المحاولة</button><button className="btn btn-secondary" type="button" onClick={()=>window.location.reload()}>تحديث الصفحة</button></div></section>;
   return <div className="store-page">

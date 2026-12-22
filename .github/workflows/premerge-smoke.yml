@@ -2,6 +2,7 @@ name: premerge-script-smoke
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 

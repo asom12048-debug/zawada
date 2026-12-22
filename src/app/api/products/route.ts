@@ -20,7 +20,7 @@ export async function GET(request: Request) {
   try {
     // The anonymous catalog fixture exists only in the isolated Playwright harness.
     // Production callers must hold a retailer session even if middleware is bypassed.
-    if (process.env.PLAYWRIGHT_E2E !== "1") await requireRole(["RETAILER"]);
+    if (process.env.NODE_ENV === "production" || process.env.PLAYWRIGHT_E2E !== "1") await requireRole(["RETAILER"]);
     const [rows, labels] = await Promise.all([
       prisma.product.findMany({ where: { isActive: true }, orderBy: { name: "asc" }, select: productSelect }),
       storefrontPresentation(),

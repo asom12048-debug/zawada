@@ -10,6 +10,11 @@ const secret = process.env.AUTH_SECRET ?? "";
 if (secret.length < 32) errors.push("AUTH_SECRET must contain at least 32 characters");
 if (/change|replace|example|local|test|ci-only|docker-build/i.test(secret)) errors.push("AUTH_SECRET appears to be a placeholder");
 if (process.env.AUTH_TRUST_HOST !== "true") errors.push("AUTH_TRUST_HOST must be true in production");
+for (const name of ["PLAYWRIGHT_E2E", "RUN_DB_E2E", "ZAWADA_E2E_DESTRUCTIVE", "ALLOW_DEMO_SEED"]) {
+  if (["1", "true"].includes((process.env[name] ?? "").toLowerCase())) {
+    errors.push(`${name} must not be enabled in production`);
+  }
+}
 
 const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);
 const allowInsecure = process.env.ALLOW_INSECURE_DATABASE === "true";

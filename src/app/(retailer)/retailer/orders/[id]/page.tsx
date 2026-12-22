@@ -5,19 +5,20 @@ import { requireRole } from "@/lib/authorize";
 import { nis } from "@/lib/money";
 import { formatDate, orderStatusLabel, statusTone } from "@/lib/presentation";
 import { ReorderButton } from "@/components/reorder-button";
+import { ORDER_TRACKING_RANK } from "@/lib/order-tracking";
 
 const steps=[
   {key:"PENDING_PROCUREMENT",title:"تم استلام الطلب",description:"الطلب مسجل ويجري تجهيز الأصناف المطلوبة."},
   {key:"LOADED_ON_VEHICLE",title:"خرج للتسليم",description:"تم تحميل الطلب على مركبة السائق وهو في مرحلة التسليم."},
-  {key:"DELIVERED_PAID",title:"تم التسليم والدفع",description:"اكتمل التسليم وسُجل التحصيل بنجاح."},
+  {key:"DELIVERED_PAID",title:"تم التسليم",description:"اكتمل التسليم وسُجّل التحصيل أو القيد الآجل."},
 ];
-const rank:Record<string,number>={PENDING_PROCUREMENT:0,LOADED_ON_VEHICLE:1,DELIVERED_PAID:2,POSTPONED_CLOSED:0};
+
 
 export default async function OrderDetails({params}:{params:Promise<{id:string}>}){
   const session=await requireRole(["RETAILER"]); const {id}=await params;
   const order=await prisma.order.findFirst({where:{id,retailer:{ownerId:session.user.id}},include:{retailer:true,items:{include:{product:true}},shift:{include:{driver:true}},cashbackEntries:true}});
   if(!order)notFound();
-  const currentRank=rank[order.status]??0; const postponed=order.status==="POSTPONED_CLOSED";
+  const currentRank=ORDER_TRACKING_RANK[order.status]??0; const postponed=order.status==="POSTPONED_CLOSED";
   return <div className="order-detail-page">
     <div className="detail-breadcrumb"><Link href="/retailer/orders">طلباتي</Link><span>/</span><span>طلب {order.id.slice(-8).toUpperCase()}</span></div>
     <section className="order-detail-hero">
@@ -37,6 +38,6 @@ export default async function OrderDetails({params}:{params:Promise<{id:string}>
 
     <section className="card items-detail"><div className="section-header"><div><p className="eyebrow">الأصناف</p><h3>محتويات الطلب</h3></div><span className="badge">{order.items.length} أصناف</span></div><div className="order-items-table" role="table" aria-label="أصناف الطلب"><div className="order-item-head" role="row"><span>المنتج</span><span>الكمية</span><span>سعر الوحدة</span><span>الإجمالي</span></div>{order.items.map(item=><div className="order-item-row" role="row" key={item.id}><div><strong>{item.product.name}</strong><small>{item.product.unitSize} · {item.product.sku}</small></div><span data-label="الكمية">{item.quantity}</span><span data-label="سعر الوحدة">{nis(item.unitNetPrice)}</span><strong data-label="الإجمالي">{nis(Number(item.unitNetPrice)*item.quantity)}</strong></div>)}</div></section>
     {order.notes&&<section className="card order-note"><strong>ملاحظة الطلب</strong><p>{order.notes}</p></section>}
-    <div className="detail-actions"><Link className="btn btn-secondary" href="/retailer/orders">العودة إلى الطلبات</Link><Link className="btn btn-secondary" href="/retailer">بدء طلب جديد</Link><ReorderButton items={order.items.map((item) => ({ productId: item.productId, quantity: item.quantity }))} /></div>
+    <div className="detail-actions"><Link className="btn btn-secondary" href="/retailer/orders">العودة إلى الطلبات</Link><Link className="btn btn-secondary" href="/retailer">بدء طلب جديد</Link><ReorderButton scope={session.user.id} items={order.items.map((item) => ({ productId: item.productId, quantity: item.quantity }))} /></div>
   </div>
 }

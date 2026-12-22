@@ -1,4 +1,4 @@
-name: Visual regression matrix
+name: Responsive visual smoke matrix
 
 on:
   pull_request:
@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  visual-regression:
+  visual-smoke:
+    name: Responsive workspace screenshots
     runs-on: ubuntu-latest
     container:
       image: mcr.microsoft.com/playwright:v1.66.0-noble
@@ -27,18 +28,15 @@ jobs:
       - run: npm ci
       - name: Verify bundled Chromium is available
         run: npx playwright install chromium --dry-run
-      - name: Generate deterministic baselines for this commit
-        run: npm run test:visual:update
-      - name: Compare all 11 viewport projects with baselines
+      - name: Run responsive layout, RTL, navigation and overflow checks
         run: npm run test:visual
-      - name: Upload visual report and snapshots
+      - name: Upload screenshots and browser report for review
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: visual-regression-${{ github.sha }}
+          name: responsive-visual-smoke-${{ github.sha }}
           if-no-files-found: warn
           retention-days: 14
           path: |
             playwright-report/
             test-results/
-            tests/e2e/visual-regression.spec.ts-snapshots/

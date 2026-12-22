@@ -104,6 +104,21 @@ describeDb("order journey: receiving to warehouse, driver and accounting", () =>
     as(administrator);
     for (const lot of ["A", "B"]) await data(await receive(request("/api/admin/warehouse/receipts", { warehouseId, supplierId: supplier.id, receivingLocationId: location.id, supplierDocumentNumber: `${tag}-${lot}`, idempotencyKey: randomUUID(), lines: [{ productId: product.id, lotNumber: lot, acceptedQuantity: 1, rejectedQuantity: 0, unitCost: 10 }] })), 201);
 
+    const duplicateInvoice = await receive(request("/api/admin/warehouse/receipts", {
+      warehouseId,
+      supplierId: supplier.id,
+      receivingLocationId: location.id,
+      supplierDocumentNumber: `${tag}-A`,
+      idempotencyKey: randomUUID(),
+      lines: [{ productId: product.id, lotNumber: "C", acceptedQuantity: 1, rejectedQuantity: 0, unitCost: 10 }],
+    }));
+    expect(duplicateInvoice.status).toBe(409);
+    const stockAfterDuplicateAttempt = await db.stockBalance.findMany({
+      where: { warehouseId, productId: product.id, bucket: "AVAILABLE" },
+      select: { quantity: true },
+    });
+    expect(stockAfterDuplicateAttempt.reduce((sum, balance) => sum + balance.quantity, 0)).toBe(2);
+
     // A newly-created catalog item stays unpublished until an admin explicitly
     // publishes it, but it must still be receivable into warehouse stock.
     const draftProduct = await db.product.create({ data: { sku: `DRAFT-${tag}`, name: "Draft journey product", category: "Test", unitSize: "Carton", supplierId: supplier.id, wholesalePrice: 12, isActive: false } });
