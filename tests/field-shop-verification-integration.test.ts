@@ -1,8 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ agent: vi.fn(), sms: vi.fn(), query: vi.fn(), transaction: vi.fn(), audit: vi.fn() }));
+const mocks = vi.hoisted(() => ({ agent: vi.fn(), query: vi.fn(), transaction: vi.fn(), audit: vi.fn() }));
 vi.mock("@/lib/shop-field-agents", () => ({ currentFieldAgent: mocks.agent }));
-vi.mock("@/app/(auth)/retailer-account-actions", () => ({ requestRetailerCode: mocks.sms }));
 vi.mock("@/lib/prisma", () => ({ prisma: { $queryRaw: mocks.query, $transaction: mocks.transaction } }));
 vi.mock("@/lib/security-audit", () => ({ securityAudit: mocks.audit }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -32,9 +31,9 @@ function form(confirmedPhone: string, ownerPresent: boolean) {
 }
 
 describe("field enrollment pilot action authorization and audit", () => {
- it("does not allow SMS request to silently fall back to pilot", async () => {
+ it("denies SMS code requests after Twilio removal", async () => {
   expect((await sendFieldShopCode("+970590000000")).ok).toBe(false);
-  expect(mocks.sms).not.toHaveBeenCalled();
+  expect(mocks.transaction).not.toHaveBeenCalled();
  });
  it("rejects missing agent and records denied mode without DB writes", async () => {
   mocks.agent.mockResolvedValue(null);

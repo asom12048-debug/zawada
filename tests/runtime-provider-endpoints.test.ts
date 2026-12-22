@@ -12,10 +12,11 @@ describe("runtime provider endpoints", () => {
     ]) expect(source(path)).not.toContain(SCRUBBED_PLACEHOLDER);
   });
 
-  it("uses the documented Twilio Verify origin for enrollment", () => {
+  it("does not expose a Twilio endpoint after Twilio integration is removed", () => {
     const value = source("src/lib/retailer-sms-verify.ts");
-    expect(value).toContain('const TWILIO_VERIFY_ORIGIN = "https:" + "//verify.twilio.com";');
-    expect(value).toContain('new URL(`/v2/Services/${config.service}/${resource}`, TWILIO_VERIFY_ORIGIN)');
+    expect(value).not.toContain("TWILIO_VERIFY_ORIGIN");
+    expect(value).not.toContain("verify.twilio.com");
+    expect(value).not.toContain("fetch(");
   });
 
   it("does not expose a Resend endpoint after self-service recovery is removed", () => {

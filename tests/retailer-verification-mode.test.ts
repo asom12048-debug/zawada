@@ -1,14 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fieldEnrollmentVerificationMode, retailerSmsReady, retailerVerificationMode, verifyAgentPresence, verifyRetailerSms } from "@/lib/retailer-sms-verify";
+import { fieldEnrollmentVerificationMode, retailerVerificationMode, verifyAgentPresence } from "@/lib/retailer-sms-verify";
 
 afterEach(() => { vi.unstubAllEnvs(); });
 
 describe("explicit retailer verification modes", () => {
- it("fails closed for missing or unknown mode", async () => {
+ it("fails closed for missing, removed twilio, or unknown mode", () => {
   vi.stubEnv("RETAILER_VERIFICATION_MODE", "");
   expect(retailerVerificationMode()).toBeNull();
   expect(fieldEnrollmentVerificationMode()).toBeNull();
-  expect(await verifyRetailerSms("register", "+970590000000", "sid", "1234")).toBe(false);
+  vi.stubEnv("RETAILER_VERIFICATION_MODE", "twilio");
+  expect(retailerVerificationMode()).toBeNull();
+  expect(fieldEnrollmentVerificationMode()).toBeNull();
   vi.stubEnv("RETAILER_VERIFICATION_MODE", "unknown");
   expect(retailerVerificationMode()).toBeNull();
  });
@@ -31,6 +33,5 @@ describe("explicit retailer verification modes", () => {
   expect(verifyAgentPresence(null, "+970590000000", "+970590000000", true)).toBe(false);
   expect(verifyAgentPresence("agent-a", "+970590000000", "+970590000001", true)).toBe(false);
   expect(verifyAgentPresence("agent-a", "+970590000000", "+970590000000", false)).toBe(false);
-  expect(retailerSmsReady("reset")).toBe(false);
  });
 });

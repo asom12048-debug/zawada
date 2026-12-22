@@ -1,12 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { testRequest } from "./helpers/test-request";
-const mocks = vi.hoisted(() => ({ agent: vi.fn(), role: vi.fn(), query: vi.fn(), write: vi.fn(), tx: vi.fn(), hash: vi.fn(), sms: vi.fn() }));
+const mocks = vi.hoisted(() => ({ agent: vi.fn(), role: vi.fn(), query: vi.fn(), write: vi.fn(), tx: vi.fn(), hash: vi.fn() }));
 vi.mock("@/lib/shop-field-agents", () => ({ currentFieldAgent: mocks.agent }));
 vi.mock("@/lib/authorize", () => ({ requireRole: mocks.role }));
 vi.mock("@/lib/prisma", () => ({ prisma: { $queryRaw: mocks.query, $executeRaw: mocks.write, $transaction: mocks.tx } }));
 vi.mock("bcryptjs", () => ({ hash: mocks.hash }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("@/app/(auth)/retailer-account-actions", () => ({ requestRetailerCode: mocks.sms }));
 import { enrollFieldShop, sendFieldShopCode } from "../src/app/(driver)/driver/shops/actions";
 import { activateFieldShop } from "../src/app/(auth)/activate-shop/actions";
 import { reviewShopBonus } from "../src/app/(admin)/admin/shop-enrollment/actions";
@@ -23,7 +22,6 @@ describe("field shop workflow boundaries", () => {
   mocks.agent.mockResolvedValue(null);
   expect((await sendFieldShopCode("0590000000")).ok).toBe(false);
   expect((await enrollFieldShop(new FormData())).ok).toBe(false);
-  expect(mocks.sms).not.toHaveBeenCalled();
   expect(mocks.tx).not.toHaveBeenCalled();
  });
  it("requires a live activation entry before replacing the password", async () => {
