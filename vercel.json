@@ -1,8 +1,11 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "$schema": "https://<scrubbed-url-domain>/vercel.json",
   "git": {
     "deploymentEnabled": {
-      "audit/fix-retry-safety-and-runtime-gates": false
+      "audit/fix-retry-safety-and-runtime-gates": false,
+      "copilot/fix-shared-playwright-install": false,
+      "copilot/fix-driver-delivery-request-validation": false,
+      "copilot/prevent-closing-loaded-driver-shift": false
     }
   }
 }
