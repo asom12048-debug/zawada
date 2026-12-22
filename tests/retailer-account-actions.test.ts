@@ -19,7 +19,7 @@ beforeEach(() => {
   mocks.ready.mockReturnValue(true);
 });
 describe("retailer phone verification and recovery", () => {
-  it("never sends or changes data when SMS is unavailable", async () => {
+  it("never sends or changes data when registration SMS is unavailable", async () => {
     mocks.ready.mockReturnValue(false);
     expect((await requestRetailerCode("register", phone)).ok).toBe(false);
     expect(mocks.send).not.toHaveBeenCalled();
@@ -45,13 +45,12 @@ describe("retailer phone verification and recovery", () => {
     expect((await registerRetailer(payload, phone, token, "123456")).ok).toBe(false);
     expect(mocks.create).not.toHaveBeenCalled();
   });
-  it("binds reset to a live reset challenge and denies reuse", async () => {
-    mocks.query.mockResolvedValueOnce([{ verificationSid: sid }]).mockResolvedValueOnce([]);
-    mocks.check.mockResolvedValue(true);
-    expect(await resetRetailerPassword(phone, token, "123456", payload.password)).toEqual({ ok: true });
-    expect(mocks.check).toHaveBeenCalledWith("reset", normalized, sid, "123456");
-    expect(mocks.write.mock.calls[1][0].join("")).toContain('u."role" = \'RETAILER\'');
+  it("denies SMS password reset even with a previously valid token", async () => {
+    expect((await requestRetailerCode("reset", phone)).ok).toBe(false);
     expect((await resetRetailerPassword(phone, token, "123456", payload.password)).ok).toBe(false);
-    expect(mocks.transaction).toHaveBeenCalledTimes(1);
+    expect(mocks.transaction).not.toHaveBeenCalled();
+    expect(mocks.write).not.toHaveBeenCalled();
+    expect(mocks.check).not.toHaveBeenCalled();
+    expect(mocks.send).not.toHaveBeenCalled();
   });
 });
