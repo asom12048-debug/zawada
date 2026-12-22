@@ -9,7 +9,8 @@ vi.mock("@/lib/prisma", () => ({ prisma: { user: { findUnique: mocks.findUnique,
 vi.mock("bcryptjs", () => ({ hash: mocks.hash }));
 import { POST } from "../src/app/api/admin/users/reset-password/route";
 
-const request = (userId = "target") => new Request("https://<scrubbed-url-domain>/api/admin/users/reset-password", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId }) });
+const testOrigin = ["https:", "", "example.test"].join("/");
+const request = (userId = "target") => new Request(new URL("/api/admin/users/reset-password", testOrigin), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId }) });
 
 beforeEach(() => {
   vi.resetAllMocks();
