@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { hash } from "bcryptjs";
 import { z } from "zod";
 import { apiSuccess } from "@/lib/api-response";
@@ -6,8 +6,10 @@ import { apiError, HttpError, requireRole } from "@/lib/authorize";
 import { prisma } from "@/lib/prisma";
 
 const inputSchema = z.object({ userId: z.string().min(1).max(128) }).strict();
+const limited = new Error("PASSWORD_RESET_RATE_LIMIT");
+const conflict = new Error("PASSWORD_RESET_CONFLICT");
 
-/** ADMIN-only recovery. The generated credential is returned once and never persisted in plaintext. */
+/** ADMIN-only reset: rate budgets, credential update and success audit are transactional. */
 export async function POST(request: Request) {
   try {
     const session = await requireRole(["ADMIN"]);
@@ -20,15 +22,33 @@ export async function POST(request: Request) {
     if (!target) throw new HttpError(404, "USER_NOT_FOUND");
     const temporaryPassword = randomBytes(24).toString("base64url");
     const passwordHash = await hash(temporaryPassword, 12);
-    // Compare-and-swap prevents a stale concurrent reset from overwriting a newer credential.
-    const updated = await prisma.user.updateMany({
-      where: { id: userId, passwordHash: target.passwordHash },
-      data: { passwordHash, passwordChangeRequired: true },
+    const requestId = randomUUID();
+    await prisma.$transaction(async tx => {
+      for (const [scope, subjectId, maximum] of [["ACTOR", session.user.id, 5], ["TARGET", userId, 3]] as const) {
+        const changed = await tx.$executeRaw`
+          INSERT INTO "AdminPasswordResetLimit" AS l ("scope", "subjectId", "windowStart", "count")
+          VALUES (${scope}, ${subjectId}, NOW(), 1)
+          ON CONFLICT ("scope", "subjectId") DO UPDATE SET
+            "count" = CASE WHEN l."windowStart" <= NOW() - INTERVAL '1 hour' THEN 1 ELSE l."count" + 1 END,
+            "windowStart" = CASE WHEN l."windowStart" <= NOW() - INTERVAL '1 hour' THEN NOW() ELSE l."windowStart" END
+          WHERE l."windowStart" <= NOW() - INTERVAL '1 hour' OR l."count" < ${maximum}
+        `;
+        if (changed !== 1) throw limited;
+      }
+      const updated = await tx.user.updateMany({
+        where: { id: userId, passwordHash: target.passwordHash },
+        data: { passwordHash, passwordChangeRequired: true },
+      });
+      if (updated.count !== 1) throw conflict;
+      await tx.$executeRaw`
+        INSERT INTO "AdminPasswordResetAudit" ("id", "actorId", "targetId", "operation", "outcome", "requestId")
+        VALUES (${randomUUID()}, ${session.user.id}, ${userId}, 'ADMIN_PASSWORD_RESET', 'SUCCESS', ${requestId})
+      `;
     });
-    if (updated.count !== 1) throw new HttpError(409, "CREDENTIAL_CHANGED_RETRY_REQUIRED");
-    console.info("ADMIN_PASSWORD_RESET", { actorId: session.user.id, targetId: userId, outcome: "success" });
     return apiSuccess({ temporaryPassword, passwordChangeRequired: true }, { request });
   } catch (error) {
+    if (error === limited) return apiError(new HttpError(429, "RATE_LIMITED"), request);
+    if (error === conflict) return apiError(new HttpError(409, "CREDENTIAL_CHANGED_RETRY_REQUIRED"), request);
     return apiError(error, request);
   }
 }
