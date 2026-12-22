@@ -20,7 +20,7 @@ export function LoadingDeliveryBoard({ cards, drivers }: { cards: Card[]; driver
   const counts = useMemo(() => ({ ALL: cards.length, PICKED: cards.filter((card) => card.status === "PICKED").length, LOADED: cards.filter((card) => card.status === "LOADED").length }), [cards]);
   const visibleCards = useMemo(() => cards.filter((card) => { const term = query.trim().toLocaleLowerCase("ar"); return (filter === "ALL" || card.status === filter) && (!term || card.store.toLocaleLowerCase("ar").includes(term) || card.city.toLocaleLowerCase("ar").includes(term) || card.orderId.toLowerCase().includes(term)); }), [cards, filter, query]);
   function patch(id: string, values: Partial<Delivery>) { setDelivery((current) => ({ ...current, [id]: { ...(current[id] ?? empty), ...values } })); }
-  async function call(orderId: string, action: "load" | "deliver", payload: object) {
+  async function call(orderId: string, action: "load" | "deliver", payload: Record<string, unknown>) {
     if (busy) return; setBusy(orderId); setMessage((current) => ({ ...current, [orderId]: { tone: "success", text: "" } }));
     try {
       const response = await fetch(`/api/admin/warehouse/orders/${orderId}/${action}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...payload, idempotencyKey: crypto.randomUUID() }) });
