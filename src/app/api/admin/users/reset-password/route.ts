@@ -16,11 +16,16 @@ export async function POST(request: Request) {
     if (userId === session.user.id) throw new HttpError(403, "SELF_RESET_FORBIDDEN");
     const actor = await prisma.user.findUnique({ where: { id: session.user.id }, select: { role: true } });
     if (actor?.role !== "ADMIN") throw new HttpError(403, "FORBIDDEN");
-    const target = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+    const target = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, passwordHash: true } });
     if (!target) throw new HttpError(404, "USER_NOT_FOUND");
     const temporaryPassword = randomBytes(24).toString("base64url");
     const passwordHash = await hash(temporaryPassword, 12);
-    await prisma.user.update({ where: { id: userId }, data: { passwordHash, passwordChangeRequired: true } });
+    // Compare-and-swap prevents a stale concurrent reset from overwriting a newer credential.
+    const updated = await prisma.user.updateMany({
+      where: { id: userId, passwordHash: target.passwordHash },
+      data: { passwordHash, passwordChangeRequired: true },
+    });
+    if (updated.count !== 1) throw new HttpError(409, "CREDENTIAL_CHANGED_RETRY_REQUIRED");
     console.info("ADMIN_PASSWORD_RESET", { actorId: session.user.id, targetId: userId, outcome: "success" });
     return apiSuccess({ temporaryPassword, passwordChangeRequired: true }, { request });
   } catch (error) {
