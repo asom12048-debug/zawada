@@ -26,7 +26,8 @@ export async function POST(request: Request) {
     assertPasswordMutationOrigin(request);
     if (request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json") throw new HttpError(415, "UNSUPPORTED_MEDIA_TYPE");
     const { userId } = inputSchema.parse(await request.json());
-    auditContext = { actorId: session.user.id, targetId: userId, requestId: randomUUID() };
+    const requestId = randomUUID();
+    auditContext = { actorId: session.user.id, targetId: userId, requestId };
     if (userId === session.user.id) throw new HttpError(403, "SELF_RESET_FORBIDDEN");
     const actor = await prisma.user.findUnique({ where: { id: session.user.id }, select: { role: true } });
     if (actor?.role !== "ADMIN") throw new HttpError(403, "FORBIDDEN");
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
       if (updated.count !== 1) throw conflict;
       await tx.$executeRaw`
         INSERT INTO "AdminPasswordResetAudit" ("id", "actorId", "targetId", "operation", "outcome", "requestId")
-        VALUES (${randomUUID()}, ${session.user.id}, ${userId}, 'ADMIN_PASSWORD_RESET', 'SUCCESS', ${auditContext.requestId})
+        VALUES (${randomUUID()}, ${session.user.id}, ${userId}, 'ADMIN_PASSWORD_RESET', 'SUCCESS', ${requestId})
       `;
     });
     return apiSuccess({ temporaryPassword, passwordChangeRequired: true }, { request });
