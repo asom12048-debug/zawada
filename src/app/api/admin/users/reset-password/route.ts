@@ -14,7 +14,6 @@ export async function POST(request: Request) {
     if (request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json") throw new HttpError(415, "UNSUPPORTED_MEDIA_TYPE");
     const { userId } = inputSchema.parse(await request.json());
     if (userId === session.user.id) throw new HttpError(403, "SELF_RESET_FORBIDDEN");
-    // Recheck the actor's current database role: an old JWT must not retain admin powers.
     const actor = await prisma.user.findUnique({ where: { id: session.user.id }, select: { role: true } });
     if (actor?.role !== "ADMIN") throw new HttpError(403, "FORBIDDEN");
     const target = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
@@ -22,11 +21,9 @@ export async function POST(request: Request) {
     const temporaryPassword = randomBytes(24).toString("base64url");
     const passwordHash = await hash(temporaryPassword, 12);
     await prisma.user.update({ where: { id: userId }, data: { passwordHash, passwordChangeRequired: true } });
-    // Credential-version validation derives from passwordHash, invalidating older JWTs.
     console.info("ADMIN_PASSWORD_RESET", { actorId: session.user.id, targetId: userId, outcome: "success" });
-    return apiSuccess({ temporaryPassword, passwordChangeRequired: true }, { request, headers: { "Cache-Control": "no-store" } });
+    return apiSuccess({ temporaryPassword, passwordChangeRequired: true }, { request });
   } catch (error) {
-    // Do not log request bodies or generated credentials.
     return apiError(error, request);
   }
 }
