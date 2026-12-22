@@ -1,18 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { hash } from "bcryptjs";
 import { expect, test } from "@playwright/test";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../../src/generated/prisma/client";
 
-// Uses the running Next.js server and real NextAuth credentials/JWT cookies.
-// No auth, JWT, database or HTTP handler mocks are installed.
+// The standard browser shards do not generate Prisma Client. Never load it at
+// module evaluation time: only the isolated PostgreSQL browser job needs it.
 test.skip(process.env.RUN_DB_E2E !== "true", "requires isolated PostgreSQL browser E2E harness");
 
 test("NextAuth cookie is revoked after credential rotation and cannot access admin operations", async ({ page }) => {
   test.setTimeout(90_000);
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL required for isolated PostgreSQL E2E");
-  // Playwright's Node loader does not resolve Next.js @/ aliases.
+  const [{ PrismaPg }, { PrismaClient }] = await Promise.all([
+    import("@prisma/adapter-pg"),
+    import("../../src/generated/prisma/client"),
+  ]);
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl }) });
   const email = `auth-revocation-${randomUUID()}@example.test`;
   const initialPassword = `Initial-${randomUUID()}!`;
@@ -29,17 +30,14 @@ test("NextAuth cookie is revoked after credential rotation and cannot access adm
     await page.getByLabel("كلمة المرور", { exact: true }).fill(initialPassword);
     await page.getByRole("button", { name: "تسجيل الدخول", exact: true }).click();
     await expect(page).toHaveURL(url => url.pathname === "/admin/password-recovery", { timeout: 30_000 });
-
     const cookies = await page.context().cookies();
     expect(cookies.some(cookie => cookie.name.includes("session-token") && cookie.httpOnly)).toBe(true);
     const valid = await page.request.get("/api/internal/session-state", { failOnStatusCode: false });
     expect(valid.status()).toBe(200);
     expect((await valid.json()).role).toBe("ADMIN");
-
     await prisma.user.update({ where: { id: accountId }, data: { passwordHash: await hash(newPassword, 12), passwordChangeRequired: true } });
     const revoked = await page.request.get("/api/internal/session-state", { failOnStatusCode: false });
     expect(revoked.status()).toBe(401);
-
     const protectedMutation = await page.request.post("/api/admin/users/reset-password", {
       data: { userId: accountId }, failOnStatusCode: false,
       headers: { origin: new URL(page.url()).origin },
