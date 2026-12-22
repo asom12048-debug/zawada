@@ -4,7 +4,7 @@ import type { ShopDashboardParams } from "@/lib/field-shop-dashboard";
 import { nis } from "@/lib/money";
 import "./admin-shop-operations.css";
 
-const count = new Intl.NumberFormat("ar-PS");
+const count = new Intl.NumberFormat("ar-PS-u-nu-latn");
 export async function AdminShopDemand({ kind, params }: { kind: "shop" | "product"; params: ShopDashboardParams }) {
  const products = kind === "product";
  const path = products ? "/admin/product-demand" : "/admin/field-shops/demand";

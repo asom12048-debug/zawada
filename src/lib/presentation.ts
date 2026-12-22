@@ -14,4 +14,4 @@ export function statusTone(status: string){
   if (status === "LOADED_ON_VEHICLE" || status === "OPEN") return "badge-info";
   return "badge-warning";
 }
-export function formatDate(value: Date | string){ return new Intl.DateTimeFormat("ar-PS", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)); }
+export function formatDate(value: Date | string){ return new Intl.DateTimeFormat("ar-PS-u-nu-latn", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)); }

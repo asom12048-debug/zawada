@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { storefrontProducts } from "@/lib/storefront";
 import "./product-detail.css";
 
-const money = new Intl.NumberFormat("ar-PS", { style: "currency", currency: "ILS" });
+const money = new Intl.NumberFormat("ar-PS-u-nu-latn", { style: "currency", currency: "ILS" });
 export default async function ProductDetailPage({ params }: { params: Promise<{ productId: string }> }) {
   await requireRole(["RETAILER"]);
   const { productId } = await params;

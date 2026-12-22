@@ -4,7 +4,7 @@ import { loadAccountingOverview } from "@/lib/accounting-workspace";
 import { nis } from "@/lib/money";
 import "@/components/admin-shop-operations.css";
 
-const count = new Intl.NumberFormat("ar-PS");
+const count = new Intl.NumberFormat("ar-PS-u-nu-latn");
 export default async function AccountingOverview() {
  const s = await loadAccountingOverview();
  return <section className="shop-ops" dir="rtl">

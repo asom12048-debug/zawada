@@ -7,7 +7,7 @@ import { CatalogImage } from "./catalog-product-media";
 import "./hasad-offer-carousel.css";
 
 type Offer = { id: string; name: string; offerLabel: string | null; brand: string | null; unitSize: string; netPrice: string; wholesalePrice?: string; discountPercentage: string; imageUrl?: string | null };
-const money = new Intl.NumberFormat("ar-PS", { style: "currency", currency: "ILS" });
+const money = new Intl.NumberFormat("ar-PS-u-nu-latn", { style: "currency", currency: "ILS" });
 
 export function HasadOfferCarousel({ brand, headline, catalogTitle, offersTitle, offers }: { brand: string; headline: string; catalogTitle: string; offersTitle: string; offers: Offer[] }) {
   const [selected, setSelected] = useState(0);

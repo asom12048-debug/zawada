@@ -10,7 +10,7 @@ type Product = { id: string; name: string; unitSize: string; wholesalePrice: str
 type Insights = { wallet: string; remainingDailySpend: string };
 type OrderError = { code?: string; message?: string };
 const cartKey = "jit-retailer-cart";
-const ils = new Intl.NumberFormat("ar-PS", { style: "currency", currency: "ILS" });
+const ils = new Intl.NumberFormat("ar-PS-u-nu-latn", { style: "currency", currency: "ILS" });
 const money = (value: number) => ils.format(value);
 
 function checkoutError(response: Response | null, error?: OrderError) {
