@@ -89,9 +89,15 @@ async function success<T>(response: Response, status: number): Promise<T> {
           await success(await load(step("load", { driverId: driver.id }), context), 200);
         }
         const orderIds = orders.map(order => order.id);
-        const assignTo = (driverId: string) => assign(request("/api/driver/assign-shift", { driverId, orderIds }));
-        expect((await assignTo(outsider.id)).status).toBe(409);
-        const { shiftId } = await success<{ shiftId: string }>(await assignTo(driver.id), 201);
+        const assignTo = (driverId: string, ids: string[]) => assign(request("/api/driver/assign-shift", { driverId, orderIds: ids }));
+        expect((await assignTo(outsider.id, orderIds)).status).toBe(409);
+        // Mirror the warehouse board: each order is loaded and linked from its
+        // own card, so each assignment call must reuse the driver's open shift.
+        const firstAssignment = await success<{ shiftId: string }>(await assignTo(driver.id, [orders[0].id]), 201);
+        const secondAssignment = await success<{ shiftId: string }>(await assignTo(driver.id, [orders[1].id]), 201);
+        expect(secondAssignment.shiftId).toBe(firstAssignment.shiftId);
+        const { shiftId } = firstAssignment;
+        expect((await tx.driverShift.findUniqueOrThrow({ where: { id: shiftId } })).totalLoadedValue.toString()).toBe("50");
         as(outsider);
         expect((await deliver(request("/api/driver/confirm-delivery", { orderId: orders[0].id, cashCollected: orders[0].amount, idempotencyKey: randomUUID() }))).status).toBe(404);
         as(driver);
