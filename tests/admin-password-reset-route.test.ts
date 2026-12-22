@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ requireRole: vi.fn(), findUnique: vi.fn(), update: vi.fn(), hash: vi.fn(), info: vi.fn() }));
+const mocks = vi.hoisted(() => ({ requireRole: vi.fn(), findUnique: vi.fn(), update: vi.fn(), hash: vi.fn() }));
 vi.mock("@/lib/authorize", async importOriginal => {
   const actual = await importOriginal<typeof import("@/lib/authorize")>();
   return { ...actual, requireRole: mocks.requireRole };
@@ -9,7 +9,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: { user: { findUnique: mocks.findUnique,
 vi.mock("bcryptjs", () => ({ hash: mocks.hash }));
 import { POST } from "../src/app/api/admin/users/reset-password/route";
 
-const request = (userId = "target") => new Request("http://<scrubbed-url-domain>/api/admin/users/reset-password", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId }) });
+const request = (userId = "target") => new Request("https://<scrubbed-url-domain>/api/admin/users/reset-password", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId }) });
 
 beforeEach(() => {
   vi.resetAllMocks();
