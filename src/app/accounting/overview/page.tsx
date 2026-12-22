@@ -1,3 +1,4 @@
+import { AutoRefresh } from "@/components/auto-refresh";
 import Link from "next/link";
 import { loadAccountingOverview } from "@/lib/accounting-workspace";
 import { nis } from "@/lib/money";
@@ -7,7 +8,7 @@ const count = new Intl.NumberFormat("ar-PS");
 export default async function AccountingOverview() {
  const s = await loadAccountingOverview();
  return <section className="shop-ops" dir="rtl">
-  <header><p className="eyebrow">مساحة المحاسب</p><h1>المتابعة اليومية</h1><p>ابدأ بالطلبات التي تحتاج مراجعة والورديات المفتوحة، ثم راجع التحصيل والكشوف.</p></header>
+  <header><p className="eyebrow">مساحة المحاسب</p><h1>المتابعة اليومية</h1><p>ابدأ بالطلبات التي تحتاج مراجعة والورديات المفتوحة، ثم راجع التحصيل والكشوف.</p><AutoRefresh label="تحديث البيانات" /></header>
   <section className="card" aria-labelledby="work-queue"><h2 id="work-queue">المهام والأرصدة الحالية</h2>
    <dl className="shop-ops-meta">
     <div><dt>المتبقي على الذمم المؤهّلة</dt><dd><bdi>{nis(s.balance)}</bdi> · {count.format(s.shops)} محل</dd><dd><Link href="/accounting/control">عرض أرصدة المحلات</Link></dd></div>
