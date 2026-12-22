@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/authorize";
 import { prisma } from "@/lib/prisma";
+import { LogoutButton } from "@/components/logout-button";
+import { RetailerDashboardMetrics } from "@/components/retailer-dashboard-metrics";
 
 export default async function RetailerProfilePage() {
   const session = await requireRole(["RETAILER"]);
@@ -37,6 +39,13 @@ export default async function RetailerProfilePage() {
         {profile.retailerStore.isActive ? "الحساب نشط" : "الحساب غير نشط"}
       </span>
     </header>
+    <nav className="account-menu" aria-label="أقسام الحساب">
+      <Link href="/retailer/rewards">محفظة المكافآت</Link>
+      <Link href="/retailer/notifications">الإشعارات</Link>
+      <Link href="/retailer/campaigns">العروض المجدولة</Link>
+      <Link href="/retailer/statements">بيانات الطلبات للطباعة</Link>
+    </nav>
+    <RetailerDashboardMetrics ownerId={session.user.id} />
     <dl className="retailer-profile-grid">
       {details.map(({ label, value }) => <div key={label}>
         <dt>{label}</dt>
@@ -51,5 +60,6 @@ export default async function RetailerProfilePage() {
       <Link className="btn btn-secondary" href="/forgot-password">إعادة تعيين كلمة المرور</Link>
     </div>
     <p className="retailer-profile-note">تعديل بيانات الحساب والمحل غير متاح من هذه الصفحة حاليًا. لم تُجرَ أي تغييرات على بياناتك.</p>
+    <div className="account-logout"><LogoutButton/></div>
   </section>;
 }

@@ -1,0 +1,2 @@
+.zawada-retailer .hasad-content .retailer-cart-bar{position:sticky;bottom:12px;z-index:20;display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:56px;padding:12px 18px;border-radius:16px;background:var(--zw-green);color:#fff;font-weight:750;box-shadow:0 12px 30px rgba(8,74,45,.28)}
+@media(max-width:780px){.zawada-retailer .hasad-content .retailer-cart-bar{bottom:calc(78px + env(safe-area-inset-bottom))}}

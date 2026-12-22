@@ -4,15 +4,18 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ReceiptIcon } from "./ui/icons";
 import { apiData, apiErrorMessage } from "@/lib/api-response";
+import { parseCart } from "@/lib/cart";
 
 type ReorderItem = { productId: string; quantity: number };
 type AvailableProduct = { id: string };
 
-export function ReorderButton({ items }: { items: ReorderItem[] }) {
+export function ReorderButton({ items, label = "إعادة الطلب" }: { items: ReorderItem[]; label?: string }) {
   const [busy, setBusy] = useState(false);
 
   async function prepareReorder() {
     if (busy) return;
+    const current = parseCart(localStorage.getItem("jit-retailer-cart"));
+    if (Object.keys(current).length && !window.confirm("في أصناف بالسلة. بدك تستبدلها بأصناف هالطلب؟")) return;
     setBusy(true);
     try {
       const response = await fetch("/api/products", { cache: "no-store" });
@@ -47,7 +50,7 @@ export function ReorderButton({ items }: { items: ReorderItem[] }) {
         await new Promise((resolve) => setTimeout(resolve, 900));
       }
 
-      window.location.assign("/retailer?reorder=1");
+      window.location.assign("/retailer/cart");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "تعذر تجهيز إعادة الطلب");
     } finally {
@@ -58,7 +61,7 @@ export function ReorderButton({ items }: { items: ReorderItem[] }) {
   return (
     <button className="btn btn-primary" type="button" disabled={busy || !items.length} onClick={prepareReorder}>
       <ReceiptIcon width={18} />
-      {busy ? "جارٍ تجهيز السلة..." : "إعادة الطلب"}
+      {busy ? "جارٍ تجهيز السلة..." : label}
     </button>
   );
 }

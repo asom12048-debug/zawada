@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { LogoutButton } from "./logout-button";
 import { BoxIcon, ChartIcon, HomeIcon, ReceiptIcon, ShieldIcon, TruckIcon } from "./ui/icons";
 import { currentWorkspaceLink, workspaceGroup, workspaceSearch, workspaceShortcuts, type WorkspaceKind } from "@/lib/workspace-navigation";
@@ -30,57 +30,32 @@ export function HasadWorkspace({ title, brand, links, children, variant = "stand
  const home = links[0]?.href ?? "/";
  const kind: WorkspaceKind | undefined = home === "/admin" ? "admin" : home === "/accounting/overview" || home === "/accounting" ? "accounting" : home === "/driver" ? "field" : undefined;
  const current = currentWorkspaceLink(pathname, links);
- const [moreOpen, setMoreOpen] = useState(false);
- const moreToggle = useRef<HTMLButtonElement>(null);
- useEffect(() => setMoreOpen(false), [pathname]);
- useEffect(() => {
-  if (!moreOpen) return;
-  function closeOnEscape(event: KeyboardEvent) {
-   if (event.key !== "Escape") return;
-   setMoreOpen(false);
-   moreToggle.current?.focus();
-  }
-  document.addEventListener("keydown", closeOnEscape);
-  return () => document.removeEventListener("keydown", closeOnEscape);
- }, [moreOpen]);
  if (variant === "retailer") {
-  const primaryHrefs = new Set([home, "/retailer/catalog", "/retailer/cart", "/retailer/orders"]);
-  const primary = links.filter(item => primaryHrefs.has(item.href));
-  const secondary = links.filter(item => !primaryHrefs.has(item.href));
+  const primary = links.filter(item => item.href !== "/retailer/cart");
+  // Pages reached from the account screen keep the account tab highlighted.
+  const tab = current && links.some(item => item.href === current.href) && !(current.href === home && pathname !== home) ? current.href : "/retailer/profile";
   return <div className="hasad-workspace retailer-workspace" dir="rtl">
    <a className="skip-link" href="#main-content">انتقل إلى المحتوى</a>
    <aside className="retailer-rail">
     <Brand href={home}>{brand}</Brand>
     <p className="retailer-nav-label">مساحة التاجر</p>
-    <nav aria-label="التنقل الرئيسي">{links.map(item => <NavigationLink key={item.href} item={item} current={current?.href}/>)}</nav>
+    <nav aria-label="التنقل الرئيسي">{links.map(item => <NavigationLink key={item.href} item={item} current={tab}/>)}</nav>
     <div className="hasad-exit"><LogoutButton/></div>
    </aside>
    <div className="retailer-body">
     <header className="retailer-topbar">
      <div className="retailer-topbar-context">
       <span className="retailer-mobile-brand"><Brand href={home}>{brand}</Brand></span>
-      <div><span>مساحة التاجر</span><strong>{current?.label ?? title}</strong></div>
      </div>
      <div className="retailer-topbar-actions">
-      <Link href="/retailer/catalog" aria-label="الكتالوج"><BoxIcon aria-hidden="true"/><span>الكتالوج</span></Link>
       <Link href="/retailer/cart" aria-label="سلة الطلب"><ReceiptIcon aria-hidden="true"/><span>سلة الطلب</span></Link>
      </div>
     </header>
     <main id="main-content" className="hasad-content retailer-content" tabIndex={-1}>{children}</main>
    </div>
    <nav className="retailer-mobile-nav" aria-label="التنقل السريع">
-    {primary.map(item => <NavigationLink key={item.href} item={item} current={current?.href}/>)}
-    {secondary.length > 0 && <button ref={moreToggle} className="retailer-more-toggle" type="button" aria-expanded={moreOpen} aria-controls="retailer-more-links" onClick={() => setMoreOpen(value => !value)}>
-     <ChartIcon aria-hidden="true"/><span>المزيد</span>
-    </button>}
+    {primary.map(item => <NavigationLink key={item.href} item={item} current={tab}/>)}
    </nav>
-   {moreOpen && secondary.length > 0 && <div className="retailer-more-layer" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setMoreOpen(false); }}>
-    <section id="retailer-more-links" className="retailer-more-panel" aria-label="أقسام إضافية">
-     <div className="retailer-more-heading"><strong>أقسام مساحة التاجر</strong><button type="button" onClick={() => { setMoreOpen(false); moreToggle.current?.focus(); }}>إغلاق</button></div>
-     <nav aria-label="أقسام إضافية">{secondary.map(item => <NavigationLink key={item.href} item={item} current={current?.href} onClick={() => setMoreOpen(false)}/>)}</nav>
-     <div className="retailer-more-logout"><LogoutButton/></div>
-    </section>
-   </div>}
   </div>;
  }
  const shortcuts = kind && pathname === home ? workspaceShortcuts[kind].flatMap(href => links.filter(item => item.href === href)) : [];

@@ -401,13 +401,13 @@
   font-size: 11px;
 }
 
-.zawada-retailer .hasad-hero h1,
+.zawada-retailer .hasad-hero h2,
 .zawada-retailer .hasad-hero h2 {
   color: #fff;
   letter-spacing: normal;
 }
 
-.zawada-retailer .hasad-hero-heading h1 {
+.zawada-retailer .hasad-hero-heading h2 {
   max-width: 26ch;
   margin-block: 5px 0;
   font-size: clamp(23px, 3vw, 34px);
@@ -1813,7 +1813,7 @@
     border-radius: 18px;
   }
 
-  .zawada-retailer .hasad-hero-heading h1 {
+  .zawada-retailer .hasad-hero-heading h2 {
     font-size: 22px;
   }
 
@@ -2118,3 +2118,11 @@
 .zawada-retailer .hasad-content .empty-state h2 { margin: 0; font-size: 17px; font-weight: 700; }
 .zawada-retailer .hasad-content .empty-state p { margin: 0; font-size: 13px; }
 .zawada-retailer .hasad-content :is(.section-header, .hasad-sheet) a:not(.btn) { display: inline-flex; align-items: center; min-height: 40px; color: var(--zw-green); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+
+/* Account menu and four-tab mobile navigation. */
+.zawada-retailer .account-menu { display: grid; margin-block-end: 16px; border: 1px solid var(--zw-line); border-radius: 18px; background: var(--zw-paper); overflow: hidden; }
+.zawada-retailer .account-menu a { display: flex; justify-content: space-between; align-items: center; min-height: 52px; padding: 0 16px; font-weight: 700; border-bottom: 1px solid var(--zw-line); }
+.zawada-retailer .account-menu a::after { content: "←"; }
+.zawada-retailer .account-menu a:last-child { border-bottom: 0; }
+.zawada-retailer .account-logout { display: flex; justify-content: center; margin-block-start: 16px; }
+@media (max-width: 780px) { .zawada-retailer .retailer-mobile-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); } }

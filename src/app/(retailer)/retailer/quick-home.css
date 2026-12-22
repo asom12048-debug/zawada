@@ -1,0 +1,16 @@
+.zawada-retailer .quick-home{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;max-width:760px;margin-inline:auto}
+.zawada-retailer .hasad-content .quick-home>h1{margin:0;font-size:24px;font-weight:750}
+.zawada-retailer .quick-home :is(.quick-status,.quick-reorder,.quick-items){border:1px solid var(--zw-line);border-radius:18px;background:var(--zw-paper);padding:14px 16px}
+.zawada-retailer .quick-status{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;background:var(--zw-green-soft)}
+.zawada-retailer .quick-reorder{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+.zawada-retailer .quick-reorder h2,.zawada-retailer .quick-items h2{margin:0;font-size:17px;font-weight:750}
+.zawada-retailer .quick-reorder p{margin:2px 0 0;font-size:13px;color:var(--zw-muted)}
+.zawada-retailer .quick-reorder .btn{min-height:52px;font-size:16px;flex:1 1 180px}
+.zawada-retailer .quick-items header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.zawada-retailer .quick-items header a{display:inline-flex;align-items:center;min-height:44px;color:var(--zw-green);font-weight:750}
+.zawada-retailer .quick-items ul{margin:0;padding:0;list-style:none}
+.zawada-retailer .quick-items li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--zw-line)}
+.zawada-retailer .quick-items li>div:first-child{display:grid;min-width:0;gap:2px}
+.zawada-retailer .quick-items li a{font-weight:750}
+.zawada-retailer .quick-items li small{color:var(--zw-muted)}
+.zawada-retailer .quick-items li>.btn{min-width:96px;min-height:48px}
