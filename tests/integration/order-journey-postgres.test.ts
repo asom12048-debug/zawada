@@ -103,6 +103,26 @@ describeDb("order journey: receiving to warehouse, driver and accounting", () =>
     const location = await db.warehouseLocation.create({ data: { warehouseId, code: "RECV", name: "Receiving", type: "RECEIVING" } });
     as(administrator);
     for (const lot of ["A", "B"]) await data(await receive(request("/api/admin/warehouse/receipts", { warehouseId, supplierId: supplier.id, receivingLocationId: location.id, supplierDocumentNumber: `${tag}-${lot}`, idempotencyKey: randomUUID(), lines: [{ productId: product.id, lotNumber: lot, acceptedQuantity: 1, rejectedQuantity: 0, unitCost: 10 }] })), 201);
+
+    // A newly-created catalog item stays unpublished until an admin explicitly
+    // publishes it, but it must still be receivable into warehouse stock.
+    const draftProduct = await db.product.create({ data: { sku: `DRAFT-${tag}`, name: "Draft journey product", category: "Test", unitSize: "Carton", supplierId: supplier.id, wholesalePrice: 12, isActive: false } });
+    const draftReceipt = {
+      warehouseId,
+      supplierId: supplier.id,
+      receivingLocationId: location.id,
+      supplierDocumentNumber: `DRAFT-${tag}`,
+      idempotencyKey: randomUUID(),
+      lines: [{ productId: draftProduct.id, lotNumber: `DRAFT-LOT-${tag}`, expiresAt: "2099-12-31", acceptedQuantity: 4, rejectedQuantity: 0, unitCost: 10 }],
+    };
+    const postedDraft = await data<{ id: string; replayed: boolean }>(await receive(request("/api/admin/warehouse/receipts", draftReceipt)), 201);
+    expect(postedDraft.replayed).toBe(false);
+    const replayedDraft = await data<{ id: string; replayed: boolean }>(await receive(request("/api/admin/warehouse/receipts", draftReceipt)), 200);
+    expect(replayedDraft).toMatchObject({ id: postedDraft.id, replayed: true });
+    const draftBalance = await db.stockBalance.findFirst({ where: { warehouseId, productId: draftProduct.id, bucket: "AVAILABLE" } });
+    expect(draftBalance?.quantity).toBe(4);
+    const draftLot = await db.inventoryLot.findFirst({ where: { warehouseId, productId: draftProduct.id, lotNumber: `DRAFT-LOT-${tag}` } });
+    expect(draftLot?.expiresAt?.toISOString()).toBe("2099-12-31T23:59:59.999Z");
     as(retailer);
     const checkout = { items: [{ productId: product.id, quantity: 2 }], redeemCashback: false, idempotencyKey: randomUUID() };
     const created = await data<{ order: { id: string; items: { id: string }[]; finalPayableCod: string } }>(await order(request("/api/orders", checkout)), 201);
