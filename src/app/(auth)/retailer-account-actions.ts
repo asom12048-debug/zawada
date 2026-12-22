@@ -3,18 +3,21 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { hash } from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { asciiDigits, normalizeRetailerPhone, retailerPassword, retailerRegistration } from "@/lib/retailer-phone";
+import { asciiDigits, normalizeRetailerPhone, retailerRegistration } from "@/lib/retailer-phone";
 import { retailerSmsReady, startRetailerSms, verifyRetailerSms } from "@/lib/retailer-sms-verify";
 
 type Purpose = "register" | "reset";
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 const invalid = { ok: false as const, message: "تعذّر تأكيد الكود. تأكد منه أو اطلب كودًا جديدًا." };
+const recoveryDisabled = { ok: false as const, message: "استعادة كلمة المرور عبر الرسائل متوقفة. تواصل مع الإدارة." };
 const blocked = new Error("verification rate capped");
 export async function requestRetailerCode(purpose: Purpose, input: string) {
-  if ((purpose !== "register" && purpose !== "reset") || typeof input !== "string" || input.length > 40) return { ok: false as const, message: "تحقق من رقم الهاتف." };
+  // Deny before database access or Twilio calls, including direct Server Action invocation.
+  if (purpose === "reset") return recoveryDisabled;
+  if (purpose !== "register" || typeof input !== "string" || input.length > 40) return { ok: false as const, message: "تحقق من رقم الهاتف." };
   const phone = normalizeRetailerPhone(input);
   if (!phone) return { ok: false as const, message: "أدخل رقم جوال فلسطيني بصيغة 059 أو 056 أو +970." };
-  if (!retailerSmsReady(purpose)) return { ok: false as const, message: "خدمة الرسائل غير مفعّلة حاليًا." };
+  if (!retailerSmsReady("register")) return { ok: false as const, message: "خدمة الرسائل غير مفعّلة حاليًا." };
   const token = randomBytes(32).toString("hex");
   const tokenHash = digest(token);
   try {
@@ -25,12 +28,12 @@ export async function requestRetailerCode(purpose: Purpose, input: string) {
         const n = await tx.$executeRaw`INSERT INTO "RetailerSmsLimit" AS l ("key", "windowStart", "count") VALUES (${key}, NOW(), 1) ON CONFLICT ("key") DO UPDATE SET "count" = CASE WHEN l."windowStart" <= NOW() - make_interval(secs => ${seconds}::double precision) THEN 1 ELSE l."count" + 1 END, "windowStart" = CASE WHEN l."windowStart" <= NOW() - make_interval(secs => ${seconds}::double precision) THEN NOW() ELSE l."windowStart" END WHERE l."count" < ${max}::int OR l."windowStart" <= NOW() - make_interval(secs => ${seconds}::double precision)`;
         if (!n) throw blocked;
       }
-      await tx.$executeRaw`INSERT INTO "RetailerSmsChallenge" ("phone", "purpose", "tokenHash", "expiresAt") VALUES (${phone}, ${purpose}, ${tokenHash}, NOW() + INTERVAL '10 minutes') ON CONFLICT ("phone", "purpose") DO UPDATE SET "tokenHash" = EXCLUDED."tokenHash", "verificationSid" = NULL, "expiresAt" = EXCLUDED."expiresAt", "attempts" = 0`;
+      await tx.$executeRaw`INSERT INTO "RetailerSmsChallenge" ("phone", "purpose", "tokenHash", "expiresAt") VALUES (${phone}, 'register', ${tokenHash}, NOW() + INTERVAL '10 minutes') ON CONFLICT ("phone", "purpose") DO UPDATE SET "tokenHash" = EXCLUDED."tokenHash", "verificationSid" = NULL, "expiresAt" = EXCLUDED."expiresAt", "attempts" = 0`;
     });
     const [account] = await prisma.$queryRaw<{ userId: string }[]>`SELECT "userId" FROM "RetailerPhoneAccount" WHERE "phone" = ${phone}`;
-    if (purpose === "register" ? !account : Boolean(account)) {
-      const sid = await startRetailerSms(purpose, phone);
-      if (sid) await prisma.$executeRaw`UPDATE "RetailerSmsChallenge" SET "verificationSid" = ${sid} WHERE "phone" = ${phone} AND "purpose" = ${purpose} AND "tokenHash" = ${tokenHash}`;
+    if (!account) {
+      const sid = await startRetailerSms("register", phone);
+      if (sid) await prisma.$executeRaw`UPDATE "RetailerSmsChallenge" SET "verificationSid" = ${sid} WHERE "phone" = ${phone} AND "purpose" = 'register' AND "tokenHash" = ${tokenHash}`;
     }
     return { ok: true as const, token };
   } catch (error) {
@@ -38,13 +41,13 @@ export async function requestRetailerCode(purpose: Purpose, input: string) {
   }
 }
 
-async function approved(purpose: Purpose, phone: string, token: string, rawCode: string) {
+async function approved(phone: string, token: string, rawCode: string) {
   if (typeof token !== "string" || !/^[0-9a-f]{64}$/.test(token) || typeof rawCode !== "string" || rawCode.length > 12) return null;
   const code = asciiDigits(rawCode.trim());
   if (!/^\d{4,10}$/.test(code)) return null;
   const tokenHash = digest(token);
-  const [row] = await prisma.$queryRaw<{ verificationSid: string | null }[]>`UPDATE "RetailerSmsChallenge" SET "attempts" = "attempts" + 1 WHERE "phone" = ${phone} AND "purpose" = ${purpose} AND "tokenHash" = ${tokenHash} AND "expiresAt" > NOW() AND "attempts" < 5 RETURNING "verificationSid"`;
-  return row?.verificationSid && await verifyRetailerSms(purpose, phone, row.verificationSid, code) ? tokenHash : null;
+  const [row] = await prisma.$queryRaw<{ verificationSid: string | null }[]>`UPDATE "RetailerSmsChallenge" SET "attempts" = "attempts" + 1 WHERE "phone" = ${phone} AND "purpose" = 'register' AND "tokenHash" = ${tokenHash} AND "expiresAt" > NOW() AND "attempts" < 5 RETURNING "verificationSid"`;
+  return row?.verificationSid && await verifyRetailerSms("register", phone, row.verificationSid, code) ? tokenHash : null;
 }
 
 export async function registerRetailer(input: unknown, phoneInput: string, token: string, code: string) {
@@ -53,7 +56,7 @@ export async function registerRetailer(input: unknown, phoneInput: string, token
   if (!parsed.success || !phone) return { ok: false as const, message: "تحقق من الاسم الرباعي، بيانات المحل، الإحداثيات وكلمة المرور." };
   const { name, shopName, city, zone, address, latitude, longitude, password } = parsed.data;
   try {
-    const tokenHash = await approved("register", phone, token, code);
+    const tokenHash = await approved(phone, token, code);
     if (!tokenHash) return invalid;
     const passwordHash = await hash(password, 12);
     await prisma.$transaction(async tx => {
@@ -68,20 +71,7 @@ export async function registerRetailer(input: unknown, phoneInput: string, token
   } catch { return { ok: false as const, message: "تعذّر إنشاء الحساب. إذا كان الرقم مستخدمًا، جرّب تسجيل الدخول أو تواصل مع الإدارة." }; }
 }
 
-export async function resetRetailerPassword(phoneInput: string, token: string, code: string, input: unknown) {
-  const password = retailerPassword.safeParse(input);
-  const phone = typeof phoneInput === "string" && phoneInput.length <= 40 ? normalizeRetailerPhone(phoneInput) : null;
-  if (!password.success || !phone) return { ok: false as const, message: "تحقق من الرقم وكلمة المرور الجديدة." };
-  try {
-    const tokenHash = await approved("reset", phone, token, code);
-    if (!tokenHash) return invalid;
-    const passwordHash = await hash(password.data, 12);
-    await prisma.$transaction(async tx => {
-      const consumed = await tx.$executeRaw`DELETE FROM "RetailerSmsChallenge" WHERE "phone" = ${phone} AND "purpose" = 'reset' AND "tokenHash" = ${tokenHash} AND "expiresAt" > NOW()`;
-      if (consumed !== 1) throw blocked;
-      const changed = await tx.$executeRaw`UPDATE "User" u SET "passwordHash" = ${passwordHash}, "updatedAt" = NOW() FROM "RetailerPhoneAccount" p WHERE p."phone" = ${phone} AND p."userId" = u."id" AND u."role" = 'RETAILER'`;
-      if (changed !== 1) throw blocked;
-    });
-    return { ok: true as const };
-  } catch { return invalid; }
+export async function resetRetailerPassword(_phoneInput: string, _token: string, _code: string, _input: unknown) {
+  // No credential changes are allowed through the former SMS recovery action.
+  return recoveryDisabled;
 }

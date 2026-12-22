@@ -12,15 +12,18 @@ describe("runtime provider endpoints", () => {
     ]) expect(source(path)).not.toContain(SCRUBBED_PLACEHOLDER);
   });
 
-  it("uses the documented Twilio Verify origin", () => {
+  it("uses the documented Twilio Verify origin for enrollment", () => {
     const value = source("src/lib/retailer-sms-verify.ts");
     expect(value).toContain('const TWILIO_VERIFY_ORIGIN = "https:" + "//verify.twilio.com";');
     expect(value).toContain('new URL(`/v2/Services/${config.service}/${resource}`, TWILIO_VERIFY_ORIGIN)');
   });
 
-  it("uses the documented Resend email endpoint", () => {
+  it("does not expose a Resend endpoint after self-service recovery is removed", () => {
     const value = source("src/app/(auth)/password-recovery-actions.ts");
-    expect(value).toContain('const RESEND_EMAILS_URL = "https:" + "//api.resend.com/emails";');
-    expect(value).toContain("fetch(RESEND_EMAILS_URL");
+    expect(value).not.toContain("RESEND_EMAILS_URL");
+    expect(value).not.toContain("fetch(");
+    expect(value).not.toContain("issuePasswordReset(");
+    expect(value).not.toContain("consumePasswordReset(");
+    expect(value).toContain("return disabled;");
   });
 });
