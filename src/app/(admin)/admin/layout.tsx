@@ -16,6 +16,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   { href: "/admin/staff", label: "إدارة الموظفين", icon: "shield" },
   { href: "/admin/password-recovery", label: "إدارة كلمات المرور", icon: "shield" },
   { href: "/accounting", label: "الحسابات والتسويات", icon: "receipt" },
+  { href: "/admin/suppliers", label: "إدارة الموردين", icon: "truck" },
   { href: "/admin/products", label: "الأصناف والعروض", icon: "box" },
   { href: "/admin/campaigns", label: "الحملات المجدولة", icon: "chart" },
   { href: "/admin/retailer-locations", label: "مواقع المحلات", icon: "truck" },
