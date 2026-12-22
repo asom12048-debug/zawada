@@ -3,16 +3,15 @@ import { hash } from "bcryptjs";
 import { z } from "zod";
 import { apiSuccess } from "@/lib/api-response";
 import { apiError, HttpError, requireRole } from "@/lib/authorize";
+import { assertPasswordMutationOrigin } from "@/lib/password-mutation-origin";
 import { prisma } from "@/lib/prisma";
-
 const inputSchema = z.object({ userId: z.string().min(1).max(128) }).strict();
 const limited = new Error("PASSWORD_RESET_RATE_LIMIT");
 const conflict = new Error("PASSWORD_RESET_CONFLICT");
-
-/** ADMIN-only reset: rate budgets, credential update and success audit are transactional. */
 export async function POST(request: Request) {
   try {
     const session = await requireRole(["ADMIN"]);
+    assertPasswordMutationOrigin(request);
     if (request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json") throw new HttpError(415, "UNSUPPORTED_MEDIA_TYPE");
     const { userId } = inputSchema.parse(await request.json());
     if (userId === session.user.id) throw new HttpError(403, "SELF_RESET_FORBIDDEN");
@@ -35,10 +34,7 @@ export async function POST(request: Request) {
         `;
         if (changed !== 1) throw limited;
       }
-      const updated = await tx.user.updateMany({
-        where: { id: userId, passwordHash: target.passwordHash },
-        data: { passwordHash, passwordChangeRequired: true },
-      });
+      const updated = await tx.user.updateMany({ where: { id: userId, passwordHash: target.passwordHash }, data: { passwordHash, passwordChangeRequired: true } });
       if (updated.count !== 1) throw conflict;
       await tx.$executeRaw`
         INSERT INTO "AdminPasswordResetAudit" ("id", "actorId", "targetId", "operation", "outcome", "requestId")

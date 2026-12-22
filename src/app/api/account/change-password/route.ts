@@ -4,13 +4,9 @@ import { z } from "zod";
 import { authOptions } from "@/auth";
 import { apiSuccess } from "@/lib/api-response";
 import { apiError, HttpError } from "@/lib/authorize";
+import { assertPasswordMutationOrigin } from "@/lib/password-mutation-origin";
 import { prisma } from "@/lib/prisma";
-
-const schema = z.object({
-  currentPassword: z.string().min(1).max(1024),
-  newPassword: z.string().min(16).max(128),
-  confirmPassword: z.string().min(1).max(128),
-}).strict();
+const schema = z.object({ currentPassword: z.string().min(1).max(1024), newPassword: z.string().min(16).max(128), confirmPassword: z.string().min(1).max(128) }).strict();
 function strongPassword(password: string) {
   return Buffer.byteLength(password, "utf8") <= 72 && /[A-Z]/.test(password) && /[a-z]/.test(password) && /[0-9]/.test(password) && /[^A-Za-z0-9]/.test(password);
 }
@@ -18,6 +14,7 @@ export async function POST(request: Request) {
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user?.id) throw new HttpError(401, "UNAUTHORIZED");
+    assertPasswordMutationOrigin(request);
     if (request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json") throw new HttpError(415, "UNSUPPORTED_MEDIA_TYPE");
     const input = schema.parse(await request.json());
     if (input.newPassword !== input.confirmPassword) throw new HttpError(400, "PASSWORD_CONFIRMATION_MISMATCH");
