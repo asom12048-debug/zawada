@@ -8,6 +8,7 @@ const connectionString = process.env.DATABASE_URL ?? "postgresql://invalid";
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 const suffix = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 let driverId = "";
+let accountantId = "";
 let shiftId = "";
 
 describeDb("PostgreSQL financial integration", () => {
@@ -15,11 +16,14 @@ describeDb("PostgreSQL financial integration", () => {
     await db.$queryRaw`SELECT 1`;
     const driver = await db.user.create({ data: { email: `test-driver-${suffix}@jit.ps`, name: "سائق اختبار", passwordHash: "not-used", role: "DRIVER" } });
     driverId = driver.id;
+    const accountant = await db.user.create({ data: { email: `test-accountant-${suffix}@jit.ps`, name: "محاسب اختبار", passwordHash: "not-used", role: "ACCOUNTANT" } });
+    accountantId = accountant.id;
     shiftId = (await db.driverShift.create({ data: { driverId } })).id;
   });
   afterAll(async () => {
     if (shiftId) await db.cashAlert.deleteMany({ where: { shiftId } });
     if (shiftId) await db.driverShift.deleteMany({ where: { id: shiftId } });
+    if (accountantId) await db.user.deleteMany({ where: { id: accountantId } });
     if (driverId) await db.user.deleteMany({ where: { id: driverId } });
     await db.$disconnect();
   });
@@ -33,9 +37,16 @@ describeDb("PostgreSQL financial integration", () => {
     const alerts = await db.cashAlert.findMany({ where: { shiftId, isResolved: false } });
     expect(alerts).toHaveLength(1);
   });
-  it("يحل التنبيه ويرفض النقد السالب", async () => {
+  it("يبقي التنبيه مفتوحًا بعد انخفاض الرصيد حتى يراجعه المحاسب", async () => {
     await db.driverShift.update({ where: { id: shiftId }, data: { currentCashInHand: 14000 } });
-    expect(await db.cashAlert.count({ where: { shiftId, isResolved: false } })).toBe(0);
+    expect(await db.cashAlert.count({ where: { shiftId, isResolved: false } })).toBe(1);
+    const alert = await db.cashAlert.findFirstOrThrow({ where: { shiftId, isResolved: false } });
+    const reviewedAt = new Date();
+    await db.cashAlert.update({ where: { id: alert.id }, data: { isResolved: true, resolvedAt: reviewedAt, resolvedById: accountantId } });
+    const reviewed = await db.cashAlert.findUniqueOrThrow({ where: { id: alert.id } });
+    expect(reviewed.isResolved).toBe(true);
+    expect(reviewed.resolvedById).toBe(accountantId);
+    expect(reviewed.resolvedAt).toEqual(reviewedAt);
     await expect(db.driverShift.update({ where: { id: shiftId }, data: { currentCashInHand: -1 } })).rejects.toThrow();
   });
 });
