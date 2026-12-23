@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const SERVICE = "jit-fmcg-palestine";
+const SERVICE = "zawada";
 const HEALTH_QUERY_TIMEOUT_MS = 4_000;
 
 function healthHeaders(id: string) {
