@@ -1,34 +1,23 @@
-import { spawnSync } from "node:child_process";
-import { run, sleep } from "./run-command.mjs";
+import 'dotenv/config';
+import { Client } from 'pg';
+import { run } from './run-command.mjs';
 
-function docker(args, options = {}) {
-  return spawnSync("docker", ["compose", ...args], { stdio: "inherit", ...options });
+const raw = process.env.DATABASE_URL;
+if (!raw) throw new Error('DATABASE_URL must point to a dedicated local _test database');
+const url = new URL(raw);
+const db = decodeURIComponent(url.pathname.slice(1));
+if (!['postgres:', 'postgresql:'].includes(url.protocol) || !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) || !/^[a-z0-9_]+_test$/i.test(db)) {
+  throw new Error('Refusing to run tests outside a dedicated local PostgreSQL _test database');
 }
-
-function cleanup() {
-  docker(["down", "-v"]);
-}
-
-process.on("SIGINT", () => { cleanup(); process.exit(130); });
-process.on("SIGTERM", () => { cleanup(); process.exit(143); });
-
+const client = new Client({ connectionString: raw, connectionTimeoutMillis: 5000 });
 try {
-  run("docker", ["compose", "up", "-d", "postgres"]);
-  let ready = false;
-  for (let attempt = 0; attempt < 30; attempt += 1) {
-    const check = docker(["exec", "-T", "postgres", "pg_isready", "-U", "postgres", "-d", "jit_fmcg"], { stdio: "ignore" });
-    if (check.status === 0) { ready = true; break; }
-    sleep(2000);
-  }
-  if (!ready) {
-    console.error("PostgreSQL did not become ready");
-    process.exitCode = 1;
-  } else {
-    run("npm", ["ci", "--prefer-offline", "--no-audit", "--no-fund"]);
-    run("npm", ["run", "db:deploy"]);
-    run("npm", ["run", "db:seed"]);
-    run("npm", ["test"], { env: { ...process.env, RUN_DB_TESTS: "true" } });
-  }
+  await client.connect();
+  await client.query('SELECT 1');
 } finally {
-  cleanup();
+  await client.end().catch(() => {});
 }
+run('npm', ['run', 'db:deploy']);
+if (process.env.ALLOW_DEMO_SEED === 'true' && process.env.DEMO_SEED_PASSWORD) {
+  run('npm', ['run', 'db:seed']);
+}
+run('npm', ['test'], { env: { ...process.env, RUN_DB_TESTS: 'true' } });
