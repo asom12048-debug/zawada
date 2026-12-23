@@ -1,20 +1,22 @@
 # Distributed rate-limit cutover: security gate
 
-Status: design and verification plan only. No runtime behavior changed. Follow-up to the merged seven-risk tracker, focused on the P0 in-memory limiter.
+Status: production fallback hardening implemented; distributed enforcement is still not production-ready until ingress trust and Redis are configured and verified. Follow-up to the merged seven-risk tracker, focused on the P0 in-memory limiter.
 
 ## Confirmed code behavior
 
 - `src/middleware.ts` stores `auth` and `mutation` counters in a process-local `Map`, with a 60-second fixed window and limits of 20 and 120 respectively.
-- The key uses the first `x-forwarded-for` value, then `x-real-ip`, then `unknown`; middleware does not verify the forwarding chain.
-- It responds with HTTP 429 and `Retry-After` when the local count exceeds its threshold.
+- The process-local counter is only used outside production. Production auth and mutation requests return HTTP 503 unless Redis enforcement is explicitly enabled and successfully available; there is no production Map fallback.
+- In non-production, the local development counter keys on the first `x-forwarded-for` value, then `x-real-ip`, then `unknown`; this is not trusted identity and must not be used for production enforcement.
+- Redis enforcement keys on a validated `x-real-ip` value only after `RATE_LIMIT_TRUSTED_PROXY=true`; middleware cannot itself establish that ingress overwrites the header.
+- A request over its configured limit returns HTTP 429 and `Retry-After`.
 - The limiter runs before the middleware public-path and session checks. Authentication routes are publicly accessible but still counted.
 
-These properties do **not** establish a global limit across instances, and an untrusted forwarding header must not be treated as a verified client address.
+The development/test counter does **not** establish a global limit across instances, and an untrusted forwarding header must not be treated as a verified client address. Production now fails closed rather than treating a per-process counter as distributed enforcement.
 
-## Required deployment decisions before implementation
+## Required deployment decisions before production enablement
 
 1. Identify the actual ingress/proxy/CDN, its trusted hop configuration, and whether it strips or overwrites inbound forwarding headers. Document IPv4, IPv6 and multi-proxy handling. Do not parse arbitrary first-hop `x-forwarded-for` as identity.
-2. Select a shared, atomic limiter backend reachable by all application instances (e.g. Redis with an atomic script, or a durable DB strategy with contention/expiry controls). Document credential management, TLS, availability, timeouts, and region placement. Do not deploy a process-local fallback for sensitive auth endpoints.
+2. Configure a shared, atomic limiter backend reachable by all application instances (the current implementation uses Redis REST with an atomic script). Document credential management, TLS, availability, timeouts, and region placement. Production auth and mutation requests are unavailable until this is enabled; do not restore a process-local fallback.
 3. Define endpoint classes: login/session/auth, password recovery/OTP, and authenticated mutations. Specify whether keys include a trusted IP, authenticated account, or both; never put raw tokens, cookies or passwords into keys/logs.
 4. Specify fail-closed behavior for sensitive auth/OTP flows on backend outage, with `Cache-Control: no-store` and bounded `Retry-After`. Define explicit policy for other mutations, alerting, and a rollback that does not silently revert to a per-instance security limit.
 5. Preserve request tracking and response-envelope conventions. Document exact 429 and backend-unavailable response shapes before cutover.

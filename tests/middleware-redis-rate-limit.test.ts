@@ -30,6 +30,7 @@ describe('Redis middleware enforcement', () => {
     mocks.getToken.mockReset();
   });
   afterEach(() => {
+    vi.unstubAllEnvs();
     for (const [key, value] of Object.entries({
       REDIS_RATE_LIMIT_ENABLED: saved.enabled,
       RATE_LIMIT_TRUSTED_PROXY: saved.trusted,
@@ -55,6 +56,16 @@ describe('Redis middleware enforcement', () => {
     const response = await middleware(request());
     expect(response.status).toBe(503);
     expect(response.headers.get('Retry-After')).toBe('5');
+  });
+
+  it('fails closed in production when shared rate limiting is not enabled', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    process.env.REDIS_RATE_LIMIT_ENABLED = 'false';
+    const response = await middleware(request());
+    expect(response.status).toBe(503);
+    expect(response.headers.get('Retry-After')).toBe('5');
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(mocks.check).not.toHaveBeenCalled();
   });
 
   it.each([null, '203.0.113.9, 198.51.100.2', 'not-an-ip', '999.1.1.1', '01.2.3.4', '1:2:3:4:5:6:7', '1::2::3', 'fe80::1%eth0'])('rejects absent or malformed trusted IP: %s', async ip => {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkRedisRateLimit } from '../../src/lib/redis-rate-limit.mjs';
-const base = { url: 'https://<scrubbed-url-domain>', token: 'local-test-token', identity: 'trusted-client', scope: 'auth', limit: 2 };
+const base = { url: 'https://redis.example.test', token: 'local-test-token', identity: 'trusted-client', scope: 'auth', limit: 2 };
 test('atomic EVAL and hashed identity, boundary and retry', async () => {
   let count = 0;
   const fetcher = async (_url, options) => {
@@ -19,7 +19,7 @@ test('atomic EVAL and hashed identity, boundary and retry', async () => {
 });
 test('rejects missing credentials, insecure remote URL and invalid backend result', async () => {
   await assert.rejects(checkRedisRateLimit({ ...base, token: '' }));
-  await assert.rejects(checkRedisRateLimit({ ...base, url: 'http://<scrubbed-url-domain>' }));
+  await assert.rejects(checkRedisRateLimit({ ...base, url: 'http://redis.example.test' }));
   await assert.rejects(checkRedisRateLimit({ ...base, fetcher: async () => ({ ok: true, json: async () => ({ result: ['oops', 1] }) }) }));
   await assert.rejects(checkRedisRateLimit({ ...base, fetcher: async () => ({ ok: false }) }));
 });
