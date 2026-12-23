@@ -1,0 +1,85 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+
+const mocks = vi.hoisted(() => ({ check: vi.fn(), getToken: vi.fn() }));
+vi.mock('@/lib/redis-rate-limit.mjs', () => ({ checkRedisRateLimit: mocks.check }));
+vi.mock('next-auth/jwt', () => ({ getToken: mocks.getToken }));
+import middleware from '../src/middleware';
+
+const saved = {
+  enabled: process.env.REDIS_RATE_LIMIT_ENABLED,
+  trusted: process.env.RATE_LIMIT_TRUSTED_PROXY,
+  url: process.env.UPSTASH_REDIS_REST_URL,
+  token: process.env.UPSTASH_REDIS_REST_TOKEN,
+};
+function request(path = '/api/auth/signin', ip: string | null = '203.0.113.9', spoofed?: string) {
+  const headers = new Headers();
+  if (ip !== null) headers.set('x-real-ip', ip);
+  if (spoofed) headers.set('x-forwarded-for', spoofed);
+  const url = new URL(path, ['https:', '', 'example.test'].join('/'));
+  return new NextRequest(url, { method: 'POST', headers });
+}
+
+describe('Redis middleware enforcement', () => {
+  beforeEach(() => {
+    process.env.REDIS_RATE_LIMIT_ENABLED = 'true';
+    process.env.RATE_LIMIT_TRUSTED_PROXY = 'true';
+    process.env.UPSTASH_REDIS_REST_URL = ['https:', '', 'example.test'].join('/');
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'test-only';
+    mocks.check.mockReset();
+    mocks.getToken.mockReset();
+  });
+  afterEach(() => {
+    for (const [key, value] of Object.entries({
+      REDIS_RATE_LIMIT_ENABLED: saved.enabled,
+      RATE_LIMIT_TRUSTED_PROXY: saved.trusted,
+      UPSTASH_REDIS_REST_URL: saved.url,
+      UPSTASH_REDIS_REST_TOKEN: saved.token,
+    })) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  it('returns 429 and Retry-After when the shared counter denies', async () => {
+    mocks.check.mockResolvedValueOnce({ allowed: false, retryAfter: 42, count: 21 });
+    const response = await middleware(request());
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Retry-After')).toBe('42');
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(mocks.check).toHaveBeenCalledWith(expect.objectContaining({ identity: '203.0.113.9', scope: 'auth', limit: 20 }));
+  });
+
+  it('fails closed with 503 if Redis is unavailable', async () => {
+    mocks.check.mockRejectedValueOnce(new Error('redis down'));
+    const response = await middleware(request());
+    expect(response.status).toBe(503);
+    expect(response.headers.get('Retry-After')).toBe('5');
+  });
+
+  it.each([null, '203.0.113.9, 198.51.100.2', 'not-an-ip'])('rejects absent or malformed trusted IP: %s', async ip => {
+    const response = await middleware(request('/api/auth/signin', ip));
+    expect(response.status).toBe(503);
+    expect(mocks.check).not.toHaveBeenCalled();
+  });
+
+  it('refuses enforcement without a configured trusted proxy', async () => {
+    delete process.env.RATE_LIMIT_TRUSTED_PROXY;
+    const response = await middleware(request());
+    expect(response.status).toBe(503);
+    expect(mocks.check).not.toHaveBeenCalled();
+  });
+
+  it('does not use an attacker-supplied forwarded-for header as the Redis identity', async () => {
+    mocks.check.mockResolvedValueOnce({ allowed: false, retryAfter: 2, count: 21 });
+    const response = await middleware(request('/api/auth/signin', '203.0.113.9', '198.51.100.99'));
+    expect(response.status).toBe(429);
+    expect(mocks.check).toHaveBeenCalledWith(expect.objectContaining({ identity: '203.0.113.9' }));
+  });
+
+  it('allows an under-limit request to continue to the auth route', async () => {
+    mocks.check.mockResolvedValueOnce({ allowed: true, retryAfter: 60, count: 1 });
+    const response = await middleware(request());
+    expect(response.status).toBe(200);
+  });
+});

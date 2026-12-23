@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
+import { checkRedisRateLimit } from "./lib/redis-rate-limit.mjs";
 
 const PUBLIC = ["/login", "/api/auth", "/api/health", "/api/public-product-media", "/products", "/_next", "/favicon.ico", "/zawada-mark.svg", "/zawada-mobile.svg", "/robots.txt", "/sitemap.xml"];
 const E2E_ONLY_PUBLIC = ["/shell-e2e", "/catalog-e2e", "/api/products"];
@@ -10,11 +11,30 @@ const ROLES: Role[] = ["ADMIN", "ACCOUNTANT", "DRIVER", "RETAILER"];
 function matchesPath(pathname: string, paths: string[]) { return paths.some(path => pathname === path || pathname.startsWith(`${path}/`)); }
 function isPublic(pathname: string) { return matchesPath(pathname, PUBLIC) || process.env.NODE_ENV !== "production" && process.env.PLAYWRIGHT_E2E === "1" && matchesPath(pathname, E2E_ONLY_PUBLIC); }
 function clientKey(req: Request) { return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown"; }
-function rateLimit(req: Request, pathname: string) {
+async function rateLimit(req: Request, pathname: string) {
   const isAuth = pathname.startsWith("/api/auth/");
   const isMutation = pathname.startsWith("/api/") && !["GET", "HEAD", "OPTIONS"].includes(req.method);
   if (!isAuth && !isMutation) return null;
   const limit = isAuth ? 20 : 120;
+  if (process.env.REDIS_RATE_LIMIT_ENABLED === "true") {
+    try {
+      // Only enable after the ingress is configured to strip client-supplied x-real-ip
+      // and replace it with the verified remote address. Never use x-forwarded-for here.
+      if (process.env.RATE_LIMIT_TRUSTED_PROXY !== "true") throw new Error("Trusted ingress not configured");
+      const identity = req.headers.get("x-real-ip")?.trim();
+      if (!identity || identity.includes(",") || identity.length > 64 || !/^[0-9a-fA-F:.]+$/.test(identity)) throw new Error("Missing trusted client IP");
+      const result = await checkRedisRateLimit({
+        url: process.env.UPSTASH_REDIS_REST_URL,
+        token: process.env.UPSTASH_REDIS_REST_TOKEN,
+        identity, scope: isAuth ? "auth" : "mutation", limit, windowMs: WINDOW_MS,
+      });
+      if (result.allowed) return null;
+      return NextResponse.json({ error: "Too many requests" }, { status: 429, headers: { "Retry-After": String(result.retryAfter), "Cache-Control": "no-store" } });
+    } catch {
+      // No local fallback when Redis enforcement is enabled.
+      return NextResponse.json({ error: "Rate limiting unavailable" }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "5" } });
+    }
+  }
   const now = Date.now();
   const key = `${clientKey(req)}:${isAuth ? "auth" : "mutation"}`;
   const current = buckets.get(key);
@@ -57,7 +77,7 @@ function allowedRole(path: string, role: Role) {
 }
 export default async function middleware(req: NextRequest) {
   const pathname = req.nextUrl.pathname;
-  const limited = rateLimit(req, pathname); if (limited) return limited;
+  const limited = await rateLimit(req, pathname); if (limited) return limited;
   if (pathname === "/api/internal/session-state") return NextResponse.next();
   if (isPublic(pathname)) return NextResponse.next();
   const secret = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET;
