@@ -19,6 +19,7 @@ const sqlOwned = {
   PasswordReset: ['userId'],
   PasswordResetBudget: [],
   ReceivablePayment: ['orderId', 'recordedById'],
+  ReservationIdempotency: [],
   RetailerPhoneAccount: ['userId'],
   RetailerRewardUnlock: ['retailerId'],
   RetailerRewardUnlockLog: ['retailerId'],
@@ -63,6 +64,7 @@ if (process.argv.includes('--self-test')) {
   assert.throws(() => assertExpectedDiff(2, report.replace('- AccountingAudit\n', '')));
   assert.throws(() => assertExpectedDiff(2, report.replace('- AdminPasswordResetAudit\n', '')));
   assert.throws(() => assertExpectedDiff(2, report.replace('- AdminPasswordResetLimit\n', '')));
+  assert.throws(() => assertExpectedDiff(2, report.replace('- ReservationIdempotency\n', '')));
   assert.throws(() => assertExpectedDiff(2, report.replace('[-] Removed foreign key on columns (actorId)\n', '')));
   assert.throws(() => assertExpectedDiff(1, report));
   assert.throws(() => assertExpectedDiff(0, ''));
