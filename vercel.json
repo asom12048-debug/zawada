@@ -1,9 +1,0 @@
-{
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "git": {
-    "deploymentEnabled": {
-      "audit/fix-retry-safety-and-runtime-gates": false,
-      "fix/post-merge-e2e-and-cart-flow": false
-    }
-  }
-}
