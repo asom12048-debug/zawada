@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'prisma/migration-proposals/null_lot_unique_not_distinct.sql'
+      - 'prisma/audits/null_lot_duplicate_preflight.sql'
       - 'tests/integration/null-lot-unique-postgres.test.ts'
       - 'tests/integration/null-lot-migration-rollback-postgres.test.ts'
       - 'scripts/test-null-lot-backup-restore.sh'
@@ -47,10 +48,11 @@ jobs:
         run: |
           test "$(psql -Atqc 'SELECT count(*) FROM (SELECT 1 FROM "StockBalance" WHERE "lotId" IS NULL GROUP BY "locationId", "productId", bucket HAVING count(*) > 1) x')" = 0
           test "$(psql -Atqc 'SELECT count(*) FROM (SELECT 1 FROM "FulfillmentAllocation" WHERE "lotId" IS NULL GROUP BY "fulfillmentId", "orderItemId", "locationId" HAVING count(*) > 1) x')" = 0
+          test "$(psql -Atqc 'SELECT count(*) FROM (SELECT 1 FROM "CycleCountLine" WHERE "lotId" IS NULL GROUP BY "cycleCountId", "locationId", "productId" HAVING count(*) > 1) x')" = 0
       - name: Rehearse reviewed proposal only on disposable database
         run: |
           psql -v ON_ERROR_STOP=1 -f prisma/migration-proposals/null_lot_unique_not_distinct.sql
-          test "$(psql -Atqc 'SELECT count(*) FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid WHERE c.relname IN ('\''StockBalance_null_lot_identity_guard'\'', '\''FulfillmentAllocation_null_lot_identity_guard'\'') AND i.indisunique AND i.indnullsnotdistinct AND i.indisvalid')" = 2
+          test "$(psql -Atqc 'SELECT count(*) FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid WHERE c.relname IN ('\''StockBalance_null_lot_identity_guard'\'', '\''FulfillmentAllocation_null_lot_identity_guard'\'', '\''CycleCountLine_null_lot_identity_guard'\'') AND i.indisunique AND i.indnullsnotdistinct AND i.indisvalid')" = 3
       - name: Verify concurrent uniqueness and rollback on isolated fixtures
         run: npx --no-install vitest run tests/integration/null-lot-unique-postgres.test.ts tests/integration/null-lot-migration-rollback-postgres.test.ts --reporter=verbose
       - name: Verify synthetic backup and restore preserves inventory and indexes
