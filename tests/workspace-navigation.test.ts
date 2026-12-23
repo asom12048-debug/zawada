@@ -17,6 +17,8 @@ describe("operations workspace navigation", () => {
   expect(workspaceSearchMatches("إدارة المحلات", "اداره محلات")).toBe(true);
   expect(workspaceSearchMatches("إدارة المحلات", "مستودع")).toBe(false);
   expect(workspaceSearchMatches("إدارة المحلات", "   ")).toBe(false);
+  expect(workspaceSearchMatches(["محل الندى", "بيت لحم", "شارع القدس"].join(" "), "القدس محل")).toBe(true);
+  expect(workspaceSearchMatches(["محل الندى", "بيت لحم", "شارع القدس"].join(" "), "رام الله محل")).toBe(false);
  });
  it("keeps role-specific operational groups", () => {
   expect(workspaceGroup("field", "/driver/shops/tracking")).toBe("العمل الميداني");

@@ -8,7 +8,7 @@ import { driverStopLinks } from "@/lib/driver-stop-links";
 import { nis } from "@/lib/money";
 import { orderStatusLabel, formatDate } from "@/lib/presentation";
 import { prisma } from "@/lib/prisma";
-import { workspaceSearch } from "@/lib/workspace-navigation";
+import { workspaceSearchMatches } from "@/lib/workspace-navigation";
 import "./ready-orders.css";
 
 export default async function DriverPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
@@ -23,8 +23,7 @@ export default async function DriverPage({ searchParams }: { searchParams: Promi
  const completed = other.filter(order => order.status === "DELIVERED_PAID" || order.status === "DELIVERED_CREDIT").length;
  const raw = (await searchParams).q;
  const q = typeof raw === "string" ? raw.trim().slice(0, 100) : "";
- const search = workspaceSearch(q);
- const visible = ready.filter(({ id, retailer }) => !search || workspaceSearch([id, retailer.shopName, retailer.city, retailer.zone, retailer.address].join(" ")).includes(search));
+ const visible = ready.filter(({ id, retailer }) => !q || workspaceSearchMatches([id, retailer.shopName, retailer.city, retailer.zone, retailer.address].join(" "), q));
 
  return <div className="driver-dashboard">
   <section className="driver-shift-hero"><div><p className="eyebrow">وردية نشطة</p><h2>مسار التسليم اليومي</h2><p>بداية الوردية: {formatDate(shift.openedAt)}</p></div><div className="driver-shift-counts" aria-label="ملخص الطلبات"><div><span>جاهزة للتسليم</span><strong>{ready.length}</strong></div><div><span>مكتملة</span><strong>{completed}</strong></div><div><span>الإجمالي المعروض</span><strong>{ready.length + other.length}</strong></div></div></section>
