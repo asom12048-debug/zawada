@@ -1,49 +1,40 @@
 # التحقق المحلي قبل الدمج
 
-يشغّل الأمر التالي سلسلة التحقق المحلية الكاملة على Node.js 22، بما فيها PostgreSQL عبر Docker Compose، اختبارات الوحدة والتكامل والتغطية، البناء، Playwright، فحوص HTTP الأمنية، وبناء صورة Docker:
+يعمل `npm run premerge:check` دون حاويات. يستخدم Node.js 22 وقاعدة PostgreSQL محلية معزولة، ثم ينفذ توليد Prisma، والترحيلات، وفحوص TypeScript والوحدات والتكامل والتغطية والبناء، واختبارات المتصفح عند تفعيلها، وفحوص استجابة HTTP الأمنية. يحتفظ بفحص Gitleaks المحلي إذا كان متاحًا، بينما يفرضه CI.
+
+## المتطلبات
+
+- Git وBash وNode.js 22 وnpm وcurl.
+- PostgreSQL محلي يعمل وقاعدة اختبار **موجودة مسبقًا** باسم ينتهي بـ`_test`.
+- `DATABASE_URL` يشير إلى قاعدة اختبار محلية على `localhost` أو `127.0.0.1` أو `::1` فقط.
+- شجرة عمل نظيفة وفرع محدث بالنسبة إلى `origin/main`.
+
+> لا توجه `DATABASE_URL` إلى الإنتاج. يرفض السكربت قواعد البيانات غير المحلية أو التي لا تنتهي بـ`_test`، ولا ينفذ `db:seed`.
+
+## التشغيل
 
 ```bash
-npm run premerge:check
+EXPECTED_BRANCH=my-branch DATABASE_URL='postgresql://USER:PASSWORD@127.0.0.1:5432/zawada_premerge_test?schema=public' npm run premerge:check
 ```
 
-يمكن تعطيل Playwright وبناء صورة Docker عند الحاجة إلى دورة محلية أسرع:
+استبدل `USER` و`PASSWORD` ببيانات اعتماد محلية، ولا تضع أسرارًا حقيقية في أوامر محفوظة أو في Git. افتراضيًا يتوقع السكربت الفرع `feature/security-contract-hardening`، لذا حدّد `EXPECTED_BRANCH` لفرعك.
+
+لتعطيل اختبارات المتصفح محليًا فقط (دون تغيير CI):
 
 ```bash
-RUN_E2E=0 RUN_DOCKER_BUILD=0 npm run premerge:check
+RUN_E2E=0 EXPECTED_BRANCH=my-branch npm run premerge:check
 ```
 
-لإلزام تثبيت Gitleaks محليًا بدل الاكتفاء بفحص CI:
+لفرض وجود Gitleaks محليًا:
 
 ```bash
-REQUIRE_GITLEAKS=1 npm run premerge:check
+REQUIRE_GITLEAKS=1 EXPECTED_BRANCH=my-branch npm run premerge:check
 ```
 
-الفرع المتوقع افتراضيًا هو `feature/security-contract-hardening`. للتحقق من فرع آخر:
-
-```bash
-EXPECTED_BRANCH=my-branch npm run premerge:check
-```
-
-## تشغيل اختبارات حالات الفشل محليًا
-
-من جذر المستودع وعلى working tree نظيفة، شغّل:
+## اختبار حواجز الفشل المبكرة
 
 ```bash
 bash scripts/test-premerge-failures.sh
 ```
 
-ينشئ الاختبار نسخ Git مؤقتة وآمنة تحت مجلد ينشئه `mktemp`، ثم يتحقق من توقف `premerge-check.sh` برسالة واضحة في الحالات التالية:
-
-- اختلاف الفرع الحالي عن `EXPECTED_BRANCH`.
-- وجود تغييرات غير ملتزم بها في working tree.
-- استخدام إصدار Node.js رئيسي غير 22.
-
-يُحذف المجلد المؤقت تلقائيًا عند انتهاء الاختبار. النجاح المتوقع ينتهي برسالة مشابهة:
-
-```text
-SUCCESS: 3 pre-merge failure scenarios passed.
-```
-
-لا يشغّل هذا الاختبار سلسلة البناء أو اختبارات التطبيق أو Docker Compose؛ فهو يستخدم `PREMERGE_SMOKE=1` لاختبار حواجز الفشل المبكرة فقط. يتطلب وجود `git` وBash وNode.js 22 و`npm` وDocker و`curl` لأن سكربت التحقق يتأكد من توفرها قبل تشغيل الحواجز.
-
-> السكربت لا يشغّل `db:seed`. يستخدم قاعدة PostgreSQL المحلية المحددة في `DATABASE_URL`، ويجب عدم توجيهه مطلقًا إلى قاعدة بيانات إنتاج.
+يختبر اختلاف الفرع، وعدم نظافة شجرة العمل، وإصدار Node.js غير المدعوم عبر `PREMERGE_SMOKE=1`، دون تشغيل الترحيلات أو اختبارات التطبيق. لا يتطلب تشغيل قاعدة بيانات في هذا النمط. يبقى تشغيل جميع فحوص GitHub Actions المطلوبة شرطًا قبل الدمج.
