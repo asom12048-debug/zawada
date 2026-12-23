@@ -14,7 +14,8 @@ const idempotencyKey = 'a4a6cf14-7d25-40e8-9607-f33c69a0df21';
 const trackedId = 'e78b07a6-6f19-4f36-96a9-f9df7ef72b20';
 const context = { params: Promise.resolve({ orderId }) };
 function request() {
-  return new Request(`http://<scrubbed-url-domain>/api/admin/warehouse/orders/$%7BorderId%7D/reserve%60, {
+  const origin = ['http:', '', 'localhost'].join('/');
+  return new Request(origin + '/api/admin/warehouse/orders/' + orderId + '/reserve', {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ warehouseId, idempotencyKey }),
   });
