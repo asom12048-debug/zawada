@@ -19,7 +19,7 @@ export function WholesaleCatalog({ products, title, initialId, favoriteIds, scop
   const initial = products.find(p => p.id === initialId);
   const [category, setCategory] = useState(initial?.category ?? ""); const [type, setType] = useState(initial?.productType ?? ""); const [brand, setBrand] = useState(initial?.brand ?? ""); const [query, setQuery] = useState(initial?.sku ?? ""); const [sort, setSort] = useState("");
   const [counts, setCounts] = useState<CartState>({}); const [onlyFavorites, setOnlyFavorites] = useState(false); const [status, setStatus] = useState(""); const [favoriteError, setFavoriteError] = useState(""); const [favoritePending, startFavoriteTransition] = useTransition();
-  const favorites = new Set(favoriteIds);
+  const [favorites, setFavorites] = useState(() => new Set(favoriteIds));
   useEffect(() => { try { setCounts(parseCart(localStorage.getItem(cartKey))); } catch { setStatus("تعذر قراءة السلة من هذا المتصفح."); } const sync = (event: StorageEvent) => { if (event.key === cartKey || event.key === null) setCounts(parseCart(event.newValue)); }; window.addEventListener("storage", sync); return () => window.removeEventListener("storage", sync); }, [cartKey]);
   const { categories, types, brands } = catalogChoices(products, category, type);
   const rows = catalogMatches(products, { category, type, brand, query }).filter(p => !onlyFavorites || favorites.has(p.id));
@@ -27,7 +27,7 @@ export function WholesaleCatalog({ products, title, initialId, favoriteIds, scop
   const cartCount = cartUnitCount(counts);
   function setQuantity(product: Product, value: number) { try { const cart = parseCart(localStorage.getItem(cartKey)); const next = setCartQuantity(cart, product.id, value); localStorage.setItem(cartKey, serializeCart(next)); setCounts(next); setStatus(`كمية ${product.name} في السلة: ${next[product.id] ?? 0}.`); } catch { setStatus("تعذر حفظ السلة في هذا المتصفح."); } }
   function resetFilters() { setCategory(""); setType(""); setBrand(""); setQuery(""); setSort(""); setOnlyFavorites(false); }
-  function toggleFavorite(product: Product) { if (favoritePending) return; setFavoriteError(""); startFavoriteTransition(async () => { try { await changeCatalogFavorite(product.id, !favorites.has(product.id)); } catch { setFavoriteError("تعذر تحديث مفضّلة الحساب. حاول مرة ثانية."); } }); }
+  function toggleFavorite(product: Product) { if (favoritePending) return; const save = !favorites.has(product.id); setFavoriteError(""); startFavoriteTransition(async () => { try { await changeCatalogFavorite(product.id, save); setFavorites(current => { const next = new Set(current); if (save) next.add(product.id); else next.delete(product.id); return next; }); } catch { setFavoriteError("تعذر تحديث مفضّلة الحساب. حاول مرة ثانية."); } }); }
   return <section className="store-page wholesale-catalog hasad-catalog" aria-labelledby="browse-title">
     <div className="section-header"><div><p className="eyebrow">كتالوج الجملة</p><h1 id="browse-title">{title}</h1><p>ابحث عن الصنف، ثم صفِّ النتائج حسب النوع أو الماركة.</p></div><Link className="btn btn-primary" href="/retailer/cart">سلة الطلب ({cartCount})</Link></div>
     <div className="wholesale-grid"><aside><h2>الأقسام</h2>{["", ...categories].map(c => <button key={c} className={category === c ? "btn btn-primary" : "btn btn-secondary"} type="button" aria-pressed={category === c} onClick={() => { setCategory(c); setType(""); setBrand(""); }}>{c || "كل الأصناف"}</button>)}</aside>
