@@ -24,27 +24,15 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: jit_fmcg_test
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d jit_fmcg_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/jit_fmcg_test?schema=public
       AUTH_SECRET: ci-only-secret-change-in-production-123456789
-      AUTH_TRUST_HOST: "true"
-      RUN_DB_TESTS: "true"
+      AUTH_TRUST_HOST: 'true'
+      RUN_DB_TESTS: 'true'
     steps:
       - uses: actions/checkout@v7
+      - name: Start isolated native PostgreSQL
+        run: bash scripts/ci-start-postgres.sh jit_fmcg_test
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -89,9 +77,9 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     env:
-      CI: "true"
+      CI: 'true'
       AUTH_SECRET: ci-only-secret-change-in-production-123456789
-      AUTH_TRUST_HOST: "true"
+      AUTH_TRUST_HOST: 'true'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -140,27 +128,15 @@ jobs:
     name: PostgreSQL E2E browser test
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: jit_fmcg_test
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d jit_fmcg_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     env:
-      CI: "true"
+      CI: 'true'
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/jit_fmcg_test?schema=public
       AUTH_SECRET: ci-only-secret-change-in-production-123456789
-      AUTH_TRUST_HOST: "true"
+      AUTH_TRUST_HOST: 'true'
     steps:
       - uses: actions/checkout@v7
+      - name: Start isolated native PostgreSQL
+        run: bash scripts/ci-start-postgres.sh jit_fmcg_test
       - uses: actions/setup-node@v7
         with:
           node-version: 22
@@ -203,7 +179,7 @@ jobs:
         run: |
           mkdir -p baseline-evidence
           {
-            echo "# CI baseline evidence"
+            echo '# CI baseline evidence'
             echo
             echo "- Repository: $GITHUB_REPOSITORY"
             echo "- Commit: $GITHUB_SHA"
@@ -215,7 +191,7 @@ jobs:
             echo "- Browser E2E shards: $BROWSER_RESULT"
             echo "- PostgreSQL browser E2E: $POSTGRES_BROWSER_RESULT"
             echo
-            echo "Sanitized statuses only; no credentials, logs or customer data."
+            echo 'Sanitized statuses only; no credentials, logs or customer data.'
           } > baseline-evidence/main-baseline.md
       - name: Upload sanitized baseline evidence
         uses: actions/upload-artifact@v7
@@ -236,9 +212,9 @@ jobs:
           for gate in SECRET_SCAN_RESULT VERIFY_RESULT BROWSER_RESULT POSTGRES_BROWSER_RESULT; do
             value="${!gate:-missing}"
             echo "$gate: $value"
-            if [[ "$value" != "success" ]]; then
+            if [[ "$value" != 'success' ]]; then
               echo "::error title=CI gate::$gate must succeed; observed '$value'."
               exit 1
             fi
           done
-          echo "All baseline gates passed."
+          echo 'All baseline gates passed.'
