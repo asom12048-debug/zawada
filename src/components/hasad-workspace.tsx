@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { LogoutButton } from "./logout-button";
 import { BoxIcon, ChartIcon, HomeIcon, ReceiptIcon, ShieldIcon, TruckIcon } from "./ui/icons";
-import { currentWorkspaceLink, workspaceGroup, workspaceSearch, workspaceShortcuts, type WorkspaceKind } from "@/lib/workspace-navigation";
+import { currentWorkspaceLink, workspaceGroup, workspaceSearchMatches, workspaceShortcuts, type WorkspaceKind } from "@/lib/workspace-navigation";
 import "./workspace-operations.css";
 
 const icons = { home: HomeIcon, box: BoxIcon, receipt: ReceiptIcon, truck: TruckIcon, chart: ChartIcon, shield: ShieldIcon };
@@ -105,6 +105,26 @@ function OperationsRail({ kind, brand, links, home, current, pathname }: { kind:
  const [query, setQuery] = useState("");
  const [open, setOpen] = useState(false);
  const toggle = useRef<HTMLButtonElement>(null);
+ const searchInput = useRef<HTMLInputElement>(null);
+ useEffect(() => {
+  function handleKeyboardShortcut(event: KeyboardEvent) {
+   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    setOpen(true);
+    window.requestAnimationFrame(() => {
+     searchInput.current?.focus();
+     searchInput.current?.select();
+    });
+    return;
+   }
+   if (event.key === "Escape" && document.activeElement === searchInput.current && query) {
+    event.preventDefault();
+    setQuery("");
+   }
+  }
+  window.addEventListener("keydown", handleKeyboardShortcut);
+  return () => window.removeEventListener("keydown", handleKeyboardShortcut);
+ }, [query]);
  const mobilePrimary = kind === "field"
   ? links.filter(item => item.href === home || item.href === "/driver/locations")
   : kind === "accounting"
@@ -112,14 +132,13 @@ function OperationsRail({ kind, brand, links, home, current, pathname }: { kind:
     ...item,
     label: item.href === home ? "المتابعة" : item.href === "/accounting/receivables" ? "الذمم" : "الورديات",
    }))
-   : [];
+  : [];
  const mobileNavigationClass = kind === "field" ? "field-mobile-nav" : kind === "accounting" ? "accounting-mobile-nav" : null;
- const search = workspaceSearch(query);
  const groups = new Map<string, NavItem[]>();
  let matches = 0;
  for (const item of links) {
   const group = workspaceGroup(kind, item.href);
-  if (search && !workspaceSearch(`${item.label} ${group}`).includes(search)) continue;
+  if (query && !workspaceSearchMatches(`${item.label} ${group}`, query)) continue;
   const items = groups.get(group) ?? [];
   items.push(item);
   groups.set(group, items);
@@ -137,9 +156,15 @@ function OperationsRail({ kind, brand, links, home, current, pathname }: { kind:
    <button ref={toggle} type="button" aria-expanded={open} aria-controls="workspace-navigation" onClick={() => setOpen(value => !value)}><ChartIcon aria-hidden="true"/><span>{open ? "إغلاق القائمة" : "القائمة"}</span></button>
   </nav>}
   <div id="workspace-navigation" className="ops-nav-panel" data-open={open}>
-   <div className="ops-nav-search"><label htmlFor="workspace-search">بحث في أقسام المساحة</label><div><input id="workspace-search" type="search" value={query} maxLength={80} onChange={event => setQuery(event.target.value)} placeholder="مثال: التقارير"/></div></div>
+   <div className="ops-nav-search">
+    <label htmlFor="workspace-search">بحث في أقسام المساحة <span className="ops-search-shortcut">Ctrl K</span></label>
+    <div className="ops-nav-search-field">
+     <input ref={searchInput} id="workspace-search" type="search" value={query} maxLength={80} onChange={event => setQuery(event.target.value)} placeholder="مثال: مستودع، ذمم، تسليم" aria-keyshortcuts="Control+K Meta+K"/>
+     {query && <button type="button" className="ops-search-clear" aria-label="مسح البحث" onClick={() => { setQuery(""); searchInput.current?.focus(); }}>مسح</button>}
+    </div>
+   </div>
    <nav aria-label="التنقل الرئيسي">{Array.from(groups, ([group, items]) => <div className="ops-nav-group" key={group}><p>{group}</p>{items.map(item => <NavigationLink key={item.href} item={item} current={current} onClick={item.href === pathname ? closeMobile : undefined}/>)}</div>)}</nav>
-   {search && <p className="ops-search-status" role="status">{matches ? `${matches.toLocaleString("ar-PS-u-nu-latn")} نتيجة` : "ما في أقسام مطابقة."}</p>}
+   {query && <p className="ops-search-status" role="status">{matches ? `${matches.toLocaleString("ar-PS-u-nu-latn")} نتيجة` : "ما في أقسام مطابقة."}</p>}
    <div className="hasad-exit"><LogoutButton/></div>
   </div>
  </aside>;
