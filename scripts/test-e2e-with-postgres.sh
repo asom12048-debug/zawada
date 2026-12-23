@@ -25,6 +25,7 @@ if (!["postgres:", "postgresql:"].includes(url.protocol) || !["localhost", "127.
 '
 app_host=127.0.0.1
 app_port=3100
+app_origin="$(printf 'http:%s%s:%s' '//' "$app_host" "$app_port")"
 canonical_origin="$(node -p 'new URL("https:catalog.example.test").origin')"
 e2e_auth_secret='e2e-local-auth-secret-not-for-production-2026'
 app_pid=''
@@ -40,7 +41,7 @@ ALLOW_DEMO_SEED=true DEMO_SEED_PASSWORD='ci-e2e-demo-password' npm run db:seed
 PUBLIC_SITE_URL="$canonical_origin" AUTH_SECRET="$e2e_auth_secret" AUTH_TRUST_HOST=true PLAYWRIGHT_E2E=1 npm run dev -- --hostname "$app_host" --port "$app_port" &
 app_pid=$!
 attempt=0
-until curl --proto http --fail --silent --output /dev/null --max-time 5 "<scrubbed-url-domain>"; do
+until curl --proto http --fail --silent --output /dev/null --max-time 5 "$app_origin/login"; do
   if ! kill -0 "$app_pid" 2>/dev/null; then
     echo 'Application exited before becoming ready.' >&2
     exit 1
