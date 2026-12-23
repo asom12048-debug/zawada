@@ -9,4 +9,4 @@
 | **P0** | DB-02 | The earlier report that the NULL-lot proposal omitted `CycleCountLine` is stale; current proposal includes all three nullable-lot unique indexes. | `prisma/migration-proposals/null_lot_unique_not_distinct.sql` | **Corrected** — proposal remains review-only and unapplied |
 | **P0** | SEC-01 | JWT secret startup validation. | PR #110, merged as commit `516d6daa9271044ef12e9cd6ea1d1c8f8e354428` | **Merged** — full authentication/authorization audit still pending |
 | **P1** | DEL-01 | Partial delivery, healthy returns, and damaged goods are blocked (`409 FULL_DELIVERY_REQUIRED`) in `confirm-order-delivery.ts`. | `src/lib/confirm-order-delivery.ts:28,54` | **Verified Gap** — requires business rule sign-off before implementation |
-| **P2** | GH-01 | Open PR #136 duplicates merged PR #161; PR #137 overlaps merged cleanup PRs (#147/#148/#153/#154). | GitHub PR list | **Verified** — owner should close superseded PRs |
+| **P2** | GH-01 | PR #136 (superseded by #161) and PR #137 (overlapping cleanup) are closed without merge. | GitHub PR state | **Closed** — no further action required unless unique changes are recovered |
