@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { checkRedisRateLimit } from "./lib/redis-rate-limit.mjs";
+import { isValidClientIp } from "./lib/trusted-client-ip.mjs";
 
 const PUBLIC = ["/login", "/api/auth", "/api/health", "/api/public-product-media", "/products", "/_next", "/favicon.ico", "/zawada-mark.svg", "/zawada-mobile.svg", "/robots.txt", "/sitemap.xml"];
 const E2E_ONLY_PUBLIC = ["/shell-e2e", "/catalog-e2e", "/api/products"];
@@ -18,11 +19,10 @@ async function rateLimit(req: Request, pathname: string) {
   const limit = isAuth ? 20 : 120;
   if (process.env.REDIS_RATE_LIMIT_ENABLED === "true") {
     try {
-      // Only enable after the ingress is configured to strip client-supplied x-real-ip
-      // and replace it with the verified remote address. Never use x-forwarded-for here.
+      // Enable only after ingress overwrites client-supplied x-real-ip with a verified address.
       if (process.env.RATE_LIMIT_TRUSTED_PROXY !== "true") throw new Error("Trusted ingress not configured");
-      const identity = req.headers.get("x-real-ip")?.trim();
-      if (!identity || identity.includes(",") || identity.length > 64 || !/^[0-9a-fA-F:.]+$/.test(identity)) throw new Error("Missing trusted client IP");
+      const identity = req.headers.get("x-real-ip");
+      if (!isValidClientIp(identity)) throw new Error("Missing or invalid trusted client IP");
       const result = await checkRedisRateLimit({
         url: process.env.UPSTASH_REDIS_REST_URL,
         token: process.env.UPSTASH_REDIS_REST_TOKEN,
@@ -31,7 +31,6 @@ async function rateLimit(req: Request, pathname: string) {
       if (result.allowed) return null;
       return NextResponse.json({ error: "Too many requests" }, { status: 429, headers: { "Retry-After": String(result.retryAfter), "Cache-Control": "no-store" } });
     } catch {
-      // No local fallback when Redis enforcement is enabled.
       return NextResponse.json({ error: "Rate limiting unavailable" }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "5" } });
     }
   }
