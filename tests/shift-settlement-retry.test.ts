@@ -19,6 +19,8 @@ describe("shift settlement retry regression", () => {
     expect(audit).toBeGreaterThan(movement);
     expect(end).toBeGreaterThan(audit);
     expect(route).toContain('if (isPrismaCode(error, "P2034")) throw new HttpError(409, "SHIFT_SETTLEMENT_CONFLICT_RETRY")');
+    expect(route).toContain('orders: { none: { status: "LOADED_ON_VEHICLE" } }');
+    expect(route).toContain('"SHIFT_HAS_LOADED_ORDERS"');
   });
 
   it("retries a transient P2034 and propagates an exhausted conflict", async () => {
