@@ -49,6 +49,7 @@ model User {
   emailVerified DateTime?
   retailerStore RetailerStore?
   driverShifts DriverShift[]
+  reviewedCashAlerts CashAlert[] @relation("CashAlertReviewer")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([role])
@@ -211,6 +212,8 @@ model CashAlert {
   isResolved Boolean @default(false)
   createdAt DateTime @default(now())
   resolvedAt DateTime?
+  resolvedById String?
+  reviewedBy User? @relation("CashAlertReviewer", fields: [resolvedById], references: [id], onDelete: Restrict)
   @@index([shiftId])
   @@index([isResolved, createdAt])
 }

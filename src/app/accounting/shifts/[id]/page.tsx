@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { HttpError } from "@/lib/authorize";
 import { loadShiftMovements, movementLabel } from "@/lib/accounting-workspace";
 import { ShiftSettlementForm } from "@/components/shift-settlement-form";
+import { CashAlertReviewPanel } from "@/components/cash-alert-review-panel";
+import { prisma } from "@/lib/prisma";
 import { nis } from "@/lib/money";
 import { formatDate, shiftStatusLabel } from "@/lib/presentation";
 import "@/components/admin-shop-operations.css";
@@ -15,12 +17,14 @@ export default async function ShiftMovementPage({ params, searchParams }: { para
  });
  const { shift, rows, page, hasNext } = report;
  const path = `/accounting/shifts/${encodeURIComponent(id)}`;
+ const alerts = await prisma.cashAlert.findMany({ where: { shiftId: shift.id, isResolved: false }, orderBy: { createdAt: "desc" }, select: { id: true, amount: true, threshold: true, createdAt: true } });
  return <section className="shop-ops" dir="rtl">
   <header className="section-header"><div><h1>حركات الوردية</h1><p>{shift.driver.name} · {shiftStatusLabel(shift.status)} · {formatDate(shift.openedAt)}</p></div><Link className="btn btn-secondary" href={`/accounting/shifts${shift.status === "ZEROED_OUT" ? "?status=closed" : ""}`}>رجوع للورديات</Link></header>
   <section className="card"><h2>ملخص الوردية</h2><dl className="shop-ops-meta">
    <div><dt>المحصّل</dt><dd><bdi>{nis(shift.totalCollectedCash)}</bdi></dd></div><div><dt>الإيداعات</dt><dd><bdi>{nis(shift.totalAtmDeposits)}</bdi></dd></div>
    <div><dt>النقد المتوقع في اليد</dt><dd><bdi>{nis(shift.currentCashInHand)}</bdi></dd></div><div><dt>المسلّم للمحاسب</dt><dd><bdi>{nis(shift.cashHandedToAccountant)}</bdi></dd></div><div><dt>الفرق المسجّل</dt><dd><bdi>{nis(shift.varianceAmount)}</bdi></dd></div>
   </dl><a className="btn btn-secondary" href={`/api/accountant/shift-movements-export?${new URLSearchParams({ shift: id })}`}>تصدير حركات الوردية (CSV)</a></section>
+  <CashAlertReviewPanel alerts={alerts.map(alert => ({ id: alert.id, amount: alert.amount.toString(), threshold: alert.threshold.toString(), createdAt: alert.createdAt.toISOString() }))} />
   {shift.status === "OPEN" ? (
    <section className="card">
     <h2>استلام النقد وتسوية الوردية</h2>
