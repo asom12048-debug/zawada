@@ -17,9 +17,11 @@ suite('NULLS NOT DISTINCT duplicate and concurrent insertion regression', () => 
       await setup.query(`CREATE SCHEMA "${schema}"`);
       await setup.query(`CREATE TABLE "${schema}".balance (id text PRIMARY KEY, location_id text NOT NULL, product_id text NOT NULL, lot_id text, bucket text NOT NULL, UNIQUE NULLS NOT DISTINCT (location_id,product_id,lot_id,bucket))`);
       await setup.query(`CREATE TABLE "${schema}".allocation (id text PRIMARY KEY, fulfillment_id text NOT NULL, order_item_id text NOT NULL, location_id text NOT NULL, lot_id text, UNIQUE NULLS NOT DISTINCT (fulfillment_id,order_item_id,location_id,lot_id))`);
+      await setup.query(`CREATE TABLE "${schema}".cycle_count_line (id text PRIMARY KEY, cycle_count_id text NOT NULL, location_id text NOT NULL, product_id text NOT NULL, lot_id text, UNIQUE NULLS NOT DISTINCT (cycle_count_id,location_id,product_id,lot_id))`);
       for (const [table, columns, values] of [
         ['balance', '(id,location_id,product_id,lot_id,bucket)', "('a','l','p',NULL,'AVAILABLE')"],
         ['allocation', '(id,fulfillment_id,order_item_id,location_id,lot_id)', "('a','f','o','l',NULL)"],
+        ['cycle_count_line', '(id,cycle_count_id,location_id,product_id,lot_id)', "('a','cc','l','p',NULL)"],
       ]) {
         await setup.query(`INSERT INTO "${schema}".${table} ${columns} VALUES ${values}`);
         const c1 = await pool.connect();
