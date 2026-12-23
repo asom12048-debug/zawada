@@ -13,10 +13,12 @@ import "./ready-orders.css";
 
 export default async function DriverPage({ searchParams }: { searchParams: Promise<{ q?: string | string[] }> }) {
  const session = await requireRole(["DRIVER"]);
- const shift = await prisma.driverShift.findFirst({ where: { driverId: session.user.id, status: "OPEN" }, include: { orders: { include: { retailer: { select: { shopName: true, city: true, zone: true, address: true } } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }, transactions: { where: { type: "ATM_DEPOSIT" }, orderBy: { createdAt: "desc" }, take: 3 } }, orderBy: { openedAt: "desc" } });
+ const shift = await prisma.driverShift.findFirst({ where: { driverId: session.user.id, status: "OPEN" }, include: { orders: { include: { retailer: { select: { shopName: true, city: true, zone: true, address: true } } }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] }, transactions: { where: { type: "ATM_DEPOSIT" }, orderBy: { createdAt: "desc" }, take: 3 }, alerts: { where: { isResolved: false }, orderBy: { createdAt: "desc" }, take: 1, select: { id: true, amount: true, threshold: true, createdAt: true } } }, orderBy: { openedAt: "desc" } });
  if (!shift) return <section className="driver-empty"><h2>لا توجد وردية مفتوحة</h2><p>لا توجد عهدة مرتبطة بحسابك الآن.</p><Link className="btn btn-secondary" href="/driver/locations">مواقع المحلات للطلبات المعيّنة</Link></section>;
  const cashInHand = Number(shift.currentCashInHand);
- const cashWarning = cashInHand > 15000;
+ const activeCashAlert = shift.alerts[0] ?? null;
+ const cashThreshold = Number(activeCashAlert?.threshold ?? 15000);
+ const cashWarning = cashInHand > cashThreshold || Boolean(activeCashAlert);
  const assigned = new Map((shift.orders.some(order => order.status === "LOADED_ON_VEHICLE") ? await loadDriverOrderGps(shift.id) : []).map(row => [row.orderId, row]));
  const ready = shift.orders.filter(order => order.status === "LOADED_ON_VEHICLE" && assigned.has(order.id));
  const other = shift.orders.filter(order => order.status !== "LOADED_ON_VEHICLE");
@@ -27,7 +29,7 @@ export default async function DriverPage({ searchParams }: { searchParams: Promi
 
  return <div className="driver-dashboard">
   <section className="driver-shift-hero"><div><p className="eyebrow">وردية نشطة</p><h2>مسار التسليم اليومي</h2><p>بداية الوردية: {formatDate(shift.openedAt)}</p></div><div className="driver-shift-counts" aria-label="ملخص الطلبات"><div><span>جاهزة للتسليم</span><strong>{ready.length}</strong></div><div><span>مكتملة</span><strong>{completed}</strong></div><div><span>الإجمالي المعروض</span><strong>{ready.length + other.length}</strong></div></div></section>
-  {cashWarning && <div className="driver-alert" role="alert"><strong>تنبيه حيازة نقدية مرتفعة</strong><span>الرصيد النقدي في اليد تجاوز الحد التشغيلي المحدد. سجّل الإيداع المعتمد قبل متابعة تحصيلات إضافية.</span><a href="#driver-deposits">انتقل إلى الإيداعات</a></div>}
+  {cashWarning && <div className="driver-alert" role="alert"><strong>تنبيه حيازة نقدية</strong><span>{cashInHand > cashThreshold ? `الرصيد النقدي في اليد (${nis(cashInHand)}) تجاوز الحد التشغيلي (${nis(cashThreshold)}). سجّل الإيداع المعتمد قبل متابعة تحصيلات إضافية.` : `تم خفض الرصيد النقدي، لكن ما زال هناك تنبيه مفتوح بانتظار مراجعة المحاسب أو الإدارة.`}</span><a href="#driver-deposits">انتقل إلى الإيداعات</a></div>}
   <section aria-labelledby="driver-orders"><div className="section-header"><div><p className="eyebrow">قائمة التنفيذ</p><h2 id="driver-orders">الطلبات الجاهزة للتسليم</h2><p>اتصل بالعميل أو راجع الموقع قبل الانطلاق، وأكّد التحصيل بعد التسليم.</p></div><span className="badge badge-info">{visible.length} من {ready.length}</span></div>
    {ready.length > 0 && <form key={q} className="driver-queue-search" action="/driver" method="get"><label>بحث في الطلبات الجاهزة<input name="q" type="search" maxLength={100} defaultValue={q} placeholder="المحل، المنطقة أو رقم الطلب"/></label><button type="submit" className="btn btn-primary">بحث</button>{q && <Link className="btn btn-secondary" href="/driver">مسح البحث</Link>}</form>}
    {!visible.length ? <div className="empty-state">{ready.length ? "ما في طلبات جاهزة مطابقة للبحث." : "ما في طلبات جاهزة للتسليم في هذه الوردية."}</div> : <div className="driver-ready-list">{visible.map(order => {
