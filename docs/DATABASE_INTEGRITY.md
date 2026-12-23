@@ -77,8 +77,8 @@ HAVING count(*) > 1;
 The repository already contains:
 - `prisma/migration-proposals/null_lot_unique_not_distinct.sql`:
   - Verifies PostgreSQL >= 15 (`server_version_num >= 150000`).
-  - Fails closed if duplicates exist in `StockBalance` or `FulfillmentAllocation`.
-  - Creates `UNIQUE INDEX ... NULLS NOT DISTINCT` on `StockBalance` and `FulfillmentAllocation`.
+  - Fails closed if duplicates exist in `StockBalance`, `FulfillmentAllocation`, or `CycleCountLine`.
+  - Creates `UNIQUE INDEX ... NULLS NOT DISTINCT` on all three tables: `StockBalance`, `FulfillmentAllocation`, and `CycleCountLine`.
   - **Current main proposal includes:** `CycleCountLine` (`cycleCountId, locationId, productId, lotId`) as well as `StockBalance` and `FulfillmentAllocation`. The earlier statement that this table was omitted is stale and corrected by the current proposal.
 - `prisma/migration-proposals/reservation_idempotency_identity.sql`:
   - Proposes `ReservationIdempotency` table with strict uniqueness and CHECK constraints.
