@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { checkRedisRateLimit, LIMIT_SCRIPT } from '../src/lib/redis-rate-limit.mjs';
 
-const config = { url: 'https://<scrubbed-url-domain>', token: 'test-token', scope: 'auth', limit: 2, windowMs: 60000 };
+const endpoint = ['https:', '', 'redis.example.test'].join('/');
+const insecureEndpoint = ['http:', '', 'redis.example.test'].join('/');
+const config = { url: endpoint, token: 'test-token', scope: 'auth', limit: 2, windowMs: 60000 };
 
 describe('shared Redis rate limit protocol', () => {
   it('shares a counter between independent callers for the same identity', async () => {
@@ -47,7 +49,7 @@ describe('shared Redis rate limit protocol', () => {
 
   it('rejects non-TLS remote Redis URLs before any network call', async () => {
     const fetcher = vi.fn();
-    await expect(checkRedisRateLimit({ ...config, url: 'http://<scrubbed-url-domain>', identity: '203.0.113.1', fetcher })).rejects.toThrow(/HTTPS/);
+    await expect(checkRedisRateLimit({ ...config, url: insecureEndpoint, identity: '203.0.113.1', fetcher })).rejects.toThrow(/HTTPS/);
     expect(fetcher).not.toHaveBeenCalled();
   });
 });
