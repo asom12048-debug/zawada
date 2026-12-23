@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentWorkspaceLink, workspaceGroup, workspaceSearch } from "../src/lib/workspace-navigation";
+import { currentWorkspaceLink, workspaceGroup, workspaceSearch, workspaceSearchMatches } from "../src/lib/workspace-navigation";
 
 describe("operations workspace navigation", () => {
  it("selects the deepest real section, not a partial segment", () => {
@@ -10,6 +10,13 @@ describe("operations workspace navigation", () => {
  });
  it("normalizes Arabic spelling and marks for navigation search", () => {
   expect(workspaceSearch("  إضَافَة مَحَلّ ")).toBe(workspaceSearch("اضافة محل"));
+ });
+ it("matches all search words in any order after Arabic normalization", () => {
+  expect(workspaceSearchMatches("التحميل والتسليم", "تسليم تحميل")).toBe(true);
+  expect(workspaceSearchMatches("ذمم الطلبات والدفعات", "الدفعات ذمم")).toBe(true);
+  expect(workspaceSearchMatches("إدارة المحلات", "اداره محلات")).toBe(true);
+  expect(workspaceSearchMatches("إدارة المحلات", "مستودع")).toBe(false);
+  expect(workspaceSearchMatches("إدارة المحلات", "   ")).toBe(false);
  });
  it("keeps role-specific operational groups", () => {
   expect(workspaceGroup("field", "/driver/shops/tracking")).toBe("العمل الميداني");
