@@ -6,6 +6,7 @@ on:
       - 'prisma/audits/null_lot_duplicate_preflight.sql'
       - 'tests/integration/null-lot-unique-postgres.test.ts'
       - 'tests/integration/null-lot-migration-rollback-postgres.test.ts'
+      - 'tests/integration/null-lot-cycle-count-rollback-postgres.test.ts'
       - 'scripts/test-null-lot-backup-restore.sh'
       - 'scripts/check-null-lot-postgres-version.sh'
       - 'scripts/test-null-lot-postgres-version.sh'
@@ -54,7 +55,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f prisma/migration-proposals/null_lot_unique_not_distinct.sql
           test "$(psql -Atqc 'SELECT count(*) FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid WHERE c.relname IN ('\''StockBalance_null_lot_identity_guard'\'', '\''FulfillmentAllocation_null_lot_identity_guard'\'', '\''CycleCountLine_null_lot_identity_guard'\'') AND i.indisunique AND i.indnullsnotdistinct AND i.indisvalid')" = 3
       - name: Verify concurrent uniqueness and rollback on isolated fixtures
-        run: npx --no-install vitest run tests/integration/null-lot-unique-postgres.test.ts tests/integration/null-lot-migration-rollback-postgres.test.ts --reporter=verbose
+        run: npx --no-install vitest run tests/integration/null-lot-unique-postgres.test.ts tests/integration/null-lot-migration-rollback-postgres.test.ts tests/integration/null-lot-cycle-count-rollback-postgres.test.ts --reporter=verbose
       - name: Verify synthetic backup and restore preserves inventory and indexes
         run: bash scripts/test-null-lot-backup-restore.sh
       - name: PostgreSQL logs on failure
