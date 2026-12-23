@@ -19,7 +19,7 @@ export function ShiftSettlementForm({ shiftId }: { shiftId: string }) {
    const response = await fetch("/api/accountant/zero-out-shift", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ shiftId, cashHandedToAccountant: amount, idempotencyKey: key }) });
    const result = await response.json();
    if (!response.ok || !result.ok) {
-    setStatus(result.error?.code === "ZERO_OUT_VARIANCE" ? "المبلغ المدخل لا يطابق النقد المتوقع. راجع المبلغ والإيداعات قبل التسوية." : "تعذّرت التسوية. راجع حالة الوردية وصلاحية الحساب.");
+    setStatus(result.error?.code === "ZERO_OUT_VARIANCE" ? "المبلغ المدخل لا يطابق النقد المتوقع. راجع المبلغ والإيداعات قبل التسوية." : result.error?.code === "SHIFT_HAS_LOADED_ORDERS" ? "لا يمكن تسوية الوردية: يوجد طلب محمّل لم يُؤكّد تسليمه بعد. أكمل إثبات التسليم أولًا." : result.error?.code === "SHIFT_SETTLEMENT_CONFLICT_RETRY" ? "تزامنت التسوية مع حركة أخرى. حدّث الصفحة ثم أعد المحاولة." : "تعذّرت التسوية. راجع حالة الوردية وصلاحية الحساب.");
     return;
    }
    setDone(true); setStatus("تم تسجيل الاستلام وتسوية الوردية."); router.refresh();
