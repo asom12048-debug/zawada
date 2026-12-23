@@ -2118,3 +2118,11 @@
 .zawada-retailer .hasad-content .empty-state h2 { margin: 0; font-size: 17px; font-weight: 700; }
 .zawada-retailer .hasad-content .empty-state p { margin: 0; font-size: 13px; }
 .zawada-retailer .hasad-content :is(.section-header, .hasad-sheet) a:not(.btn) { display: inline-flex; align-items: center; min-height: 40px; color: var(--zw-green); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+
+
+.zawada-retailer .retailer-orders-page{display:grid;gap:12px;min-width:0}
+.zawada-retailer .retailer-orders-count{margin:0;color:var(--zw-muted);font-size:12px;font-weight:650}
+.zawada-retailer .orders-pagination{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding-block:8px}
+.zawada-retailer .orders-pagination>span{color:var(--zw-muted);font-size:12px;font-weight:700}
+.zawada-retailer .orders-pagination .btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:760px){.zawada-retailer .orders-list{grid-template-columns:minmax(0,1fr)}.zawada-retailer .orders-pagination{justify-content:space-between}.zawada-retailer .orders-pagination .btn{flex:1 1 8rem}}
