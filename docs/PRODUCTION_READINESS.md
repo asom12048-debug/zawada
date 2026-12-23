@@ -17,7 +17,8 @@ This runbook separates controls enforced by the repository from controls that mu
 - Store `AUTH_SECRET`, `DATABASE_URL`, and `MIGRATION_DATABASE_URL` in the platform secret manager. Do not store production values in repository variables or files.
 - `DATABASE_URL` must use a least-privilege runtime role with no schema migration privileges. `MIGRATION_DATABASE_URL` must be available only to the deployment job.
 - Require PostgreSQL TLS. Prefer `sslmode=verify-full` with a trusted CA.
-- Use distributed rate limiting at the edge or a shared store. The repository does not claim that this control is deployed.
+- Production environment validation now requires `REDIS_RATE_LIMIT_ENABLED=true`, `RATE_LIMIT_TRUSTED_PROXY=true`, an HTTPS `UPSTASH_REDIS_REST_URL`, and `UPSTASH_REDIS_REST_TOKEN`. These values must be injected from the deployment secret manager; CI uses isolated dummy values only.
+- Configure ingress to overwrite `x-real-ip` with the verified client address. Never trust a client-supplied forwarding header. If Redis or the trusted IP is unavailable, authentication and mutation requests fail closed with HTTP 503.
 - Stream structured application and security audit logs to centralized storage/SIEM and alert on repeated authentication failures, authorization denials, financial conflicts, migration failures, and readiness failures.
 - Require MFA for GitHub maintainers and production ADMIN/ACCOUNTANT identities through the identity platform.
 - Encrypt backups and perform a documented restore drill before production launch and periodically thereafter.
