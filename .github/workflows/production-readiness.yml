@@ -33,6 +33,10 @@ jobs:
       MIGRATION_DATABASE_URL: postgresql://jit_migrator:local-ci-only@localhost:5432/jit_preflight?sslmode=disable
       AUTH_SECRET: ci-production-readiness-secret-with-adequate-length
       AUTH_TRUST_HOST: "true"
+      REDIS_RATE_LIMIT_ENABLED: "true"
+      RATE_LIMIT_TRUSTED_PROXY: "true"
+      UPSTASH_REDIS_REST_URL: "https://redis-ci.example.test"
+      UPSTASH_REDIS_REST_TOKEN: "ci-only-redis-token"
       ALLOW_INSECURE_DATABASE: "true"
     steps:
       - uses: actions/checkout@v7
