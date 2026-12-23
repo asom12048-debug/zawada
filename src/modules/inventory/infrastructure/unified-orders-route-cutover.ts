@@ -6,13 +6,9 @@ import { reserveOrderUnified } from '../application/unified-reservation';
 import { createPrismaUnifiedTransactionRunner } from './prisma-unified-transaction-runner';
 import { PrismaIdempotentOrdersReservationAdapter } from './prisma-idempotent-orders-reservation-adapter';
 
-/** One-writer cutover. Disabled unless explicitly enabled after migration and review. */
-export function unifiedOrdersCutoverEnabled(): boolean {
-  return process.env.ORDERS_UNIFIED_RESERVATION_ENABLED === 'true';
-}
-
+/** Single writer for Orders reservation. Requires the ReservationIdempotency migration and legacy reconciliation before deployment. */
 export async function reserveViaUnifiedOrdersRoute(request: Request, command: { orderId: string; warehouseId: string; actorId: string; idempotencyKey: string }): Promise<Response> {
-  // Never silently fall back to the legacy writer when the unified path fails.
+  // Never fall back to the legacy writer when the unified path fails.
   try {
     const runner = createPrismaUnifiedTransactionRunner<Prisma.TransactionClient>(prisma, tx => new PrismaIdempotentOrdersReservationAdapter(tx));
     const result = await reserveOrderUnified(command, runner);

@@ -32,6 +32,17 @@ describe('unified reservation transaction boundary', () => {
     await expect(reserveOrderUnified(command, f.runner)).rejects.toThrow('invalid picked quantity');
     expect(f.tx.createFulfillment).not.toHaveBeenCalled();
   });
+  it('uses one validation timestamp for multiple allocations', async () => {
+    const second = { allocation: { ...allocation, locationId: 'other-location' }, ownership: { ...ownership, locationId: 'other-location' } };
+    const f = fixture({ plan: vi.fn(async () => ({ ...plan, allocations: [
+      { allocation: { ...allocation, reservedQuantity: 1 }, ownership },
+      { ...second, allocation: { ...second.allocation, reservedQuantity: 2 } },
+    ] })) });
+    const now = vi.fn(() => new Date('2026-01-01T00:00:00.000Z'));
+    await expect(reserveOrderUnified(command, f.runner, now)).resolves.toMatchObject({ status: 'reserved' });
+    expect(now).toHaveBeenCalledOnce();
+    expect(f.tx.applyAllocation).toHaveBeenCalledTimes(2);
+  });
   it('does not write when locked stock is insufficient', async () => {
     const f = fixture({ lockAndValidate: vi.fn(async () => false) });
     await expect(reserveOrderUnified(command, f.runner)).resolves.toMatchObject({ status: 'insufficient_stock' });

@@ -5,8 +5,7 @@ on:
     paths:
       - 'src/modules/inventory/**'
       - 'src/app/api/admin/warehouse/orders/**'
-      - 'tests/integration/unified-idempotent-reservation-postgres.test.ts'
-      - 'tests/integration/reservation-idempotency-concurrency-postgres.test.ts'
+      - 'tests/integration/*reservation*postgres.test.ts'
       - 'tests/integration/unified-pick-load-journey-postgres.test.ts'
       - 'prisma/**'
       - '.github/workflows/unified-idempotent-reservation-postgres.yml'
@@ -15,8 +14,7 @@ on:
     paths:
       - 'src/modules/inventory/**'
       - 'src/app/api/admin/warehouse/orders/**'
-      - 'tests/integration/unified-idempotent-reservation-postgres.test.ts'
-      - 'tests/integration/reservation-idempotency-concurrency-postgres.test.ts'
+      - 'tests/integration/*reservation*postgres.test.ts'
       - 'tests/integration/unified-pick-load-journey-postgres.test.ts'
       - 'prisma/**'
       - '.github/workflows/unified-idempotent-reservation-postgres.yml'
@@ -62,9 +60,9 @@ jobs:
         run: |
           npm run db:schema:merge
           npm run db:generate
-      - name: Apply existing migrations to disposable PostgreSQL
+      - name: Apply migrations once to disposable PostgreSQL
         run: npm run db:deploy
-      - name: Apply identity proposal ONLY to disposable CI database
+      - name: Verify identity migration was applied
         env:
           PGHOST: 127.0.0.1
           PGPORT: '5432'
@@ -73,11 +71,11 @@ jobs:
           PGPASSWORD: postgres
         run: |
           test "$RUN_IDEMPOTENT_RESERVATION_DB_TESTS" = true
-          psql -v ON_ERROR_STOP=1 -f prisma/migration-proposals/reservation_idempotency_identity.sql
           psql -v ON_ERROR_STOP=1 -Atqc "SELECT to_regclass('public.\"ReservationIdempotency\"') IS NOT NULL" | grep -qx t
-      - name: Execute unified reservation, concurrency and PICK/LOAD journey without skipping
+          psql -v ON_ERROR_STOP=1 -Atqc "SELECT count(*) FROM \"_AppMigration\" WHERE name = '20261223084500_reservation_idempotency_identity'" | grep -qx 1
+      - name: Execute unified reservation, concurrency, migration audit and PICK/LOAD journey without skipping
         run: |
-          npx --no-install vitest run tests/integration/unified-idempotent-reservation-postgres.test.ts tests/integration/reservation-idempotency-concurrency-postgres.test.ts tests/integration/unified-pick-load-journey-postgres.test.ts --reporter=verbose
+          npx --no-install vitest run tests/integration/unified-idempotent-reservation-postgres.test.ts tests/integration/reservation-idempotency-concurrency-postgres.test.ts tests/integration/reservation-simultaneous-claims-postgres.test.ts tests/integration/legacy-reservation-migration-audit-postgres.test.ts tests/integration/unified-pick-load-journey-postgres.test.ts --reporter=verbose
       - name: PostgreSQL logs on failure
         if: failure()
         run: docker logs "${{ job.services.postgres.id }}" 2>&1 || true
