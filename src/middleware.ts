@@ -11,6 +11,9 @@ const ROLES: Role[] = ["ADMIN", "ACCOUNTANT", "DRIVER", "RETAILER"];
 function matchesPath(pathname: string, paths: string[]) { return paths.some(path => pathname === path || pathname.startsWith(`${path}/`)); }
 function isPublic(pathname: string) { return matchesPath(pathname, PUBLIC) || process.env.NODE_ENV !== "production" && process.env.PLAYWRIGHT_E2E === "1" && matchesPath(pathname, E2E_ONLY_PUBLIC); }
 function clientKey(req: Request) { return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown"; }
+function rateLimitUnavailable() {
+  return NextResponse.json({ error: "Rate limiting unavailable" }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "5" } });
+}
 async function rateLimit(req: Request, pathname: string) {
   const isAuth = pathname.startsWith("/api/auth/");
   const isMutation = pathname.startsWith("/api/") && !["GET", "HEAD", "OPTIONS"].includes(req.method);
@@ -32,9 +35,10 @@ async function rateLimit(req: Request, pathname: string) {
       return NextResponse.json({ error: "Too many requests" }, { status: 429, headers: { "Retry-After": String(result.retryAfter), "Cache-Control": "no-store" } });
     } catch {
       // No local fallback when Redis enforcement is enabled.
-      return NextResponse.json({ error: "Rate limiting unavailable" }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "5" } });
+      return rateLimitUnavailable();
     }
   }
+  if (process.env.NODE_ENV === "production") return rateLimitUnavailable();
   const now = Date.now();
   const key = `${clientKey(req)}:${isAuth ? "auth" : "mutation"}`;
   const current = buckets.get(key);
