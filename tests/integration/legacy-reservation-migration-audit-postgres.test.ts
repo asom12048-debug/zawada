@@ -19,9 +19,9 @@ function dedicatedUrl(): string {
       const schema = await client.query<{ present: string | null }>(`SELECT to_regclass('"ReservationIdempotency"')::text AS present`);
       expect(schema.rows[0]?.present, 'ReservationIdempotency migration is missing').not.toBeNull();
       const columns = await client.query<{ column_name: string }>(`SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'ReservationIdempotency'`);
-      expect(new Set(columns.rows.map(row => row.column_name))).toEqual(expect.objectContaining ? expect.any(Set) : new Set());
+      const presentColumns = new Set(columns.rows.map(row => row.column_name));
       for (const column of ['idempotencyKey', 'orderId', 'warehouseId', 'actorId', 'fingerprint', 'fulfillmentId']) {
-        expect(columns.rows.some(row => row.column_name === column), `Missing identity column: ${column}`).toBe(true);
+        expect(presentColumns.has(column), `Missing identity column: ${column}`).toBe(true);
       }
       const audit = await client.query<{ legacy_count: string; orphan_count: string; mismatch_count: string }>(`
         SELECT
