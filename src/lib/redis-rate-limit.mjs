@@ -1,6 +1,4 @@
-import { createHash } from 'node:crypto';
-
-// Atomic fixed-window counter. The Redis key contains only a SHA-256 digest.
+// Atomic fixed-window counter, compatible with Edge runtime Web Crypto.
 export const LIMIT_SCRIPT = `local count = redis.call('INCR', KEYS[1])
 if count == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
 local ttl = redis.call('PTTL', KEYS[1])
@@ -14,7 +12,9 @@ export async function checkRedisRateLimit({ url, token, identity, scope, limit, 
   if (endpoint.protocol !== 'https:' && !(endpoint.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(endpoint.hostname))) {
     throw new Error('Redis REST endpoint must use HTTPS');
   }
-  const key = `zawada:limit:${scope}:${createHash('sha256').update(identity).digest('hex')}`;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(identity));
+  const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+  const key = `zawada:limit:${scope}:${hash}`;
   const response = await fetcher(endpoint.toString(), {
     method: 'POST',
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
