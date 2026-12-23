@@ -26,7 +26,7 @@ For a fuller read-only report including row IDs and quantities, use
 After resolving duplicates and verifying PostgreSQL version compatibility, use a migration-reviewed unique index with `NULLS NOT DISTINCT` for all three composite keys, or equivalent partial unique indexes for the NULL-lot subset. Do not silently merge rows: reconcile quantities, versions, movements, picked units and fulfillment history first. Build and verify indexes in a disposable copy, document locking/rollback, and only then schedule a production migration with the warehouse owner.
 
 ## Acceptance
-- Both preflight queries return zero rows after reconciliation.
+- All three preflight queries return zero rows after reconciliation.
 - Concurrent inserts with NULL lots cannot create duplicate logical balances, allocations, or cycle-count lines.
 - Existing non-NULL lot behavior is preserved.
 - Orders reserve/PICK/load tests and fresh migrations remain green.
