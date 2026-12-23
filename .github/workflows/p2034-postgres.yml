@@ -48,23 +48,10 @@ concurrency:
 jobs:
   p2034-postgres:
     name: PostgreSQL Serializable / P2034
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: jit_fmcg_p2034_ci
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres -d jit_fmcg_p2034_ci"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/jit_fmcg_p2034_ci?schema=public
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/jit_fmcg_p2034_test?schema=public
       RUN_DB_TESTS: "true"
       AUTH_SECRET: ci-p2034-only-not-for-production
       AUTH_TRUST_HOST: "true"
@@ -77,6 +64,8 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      - name: Start isolated native PostgreSQL
+        run: bash scripts/ci-start-postgres.sh jit_fmcg_p2034_test
       - name: Restore npm download cache
         id: npm-cache
         uses: actions/cache@v4
@@ -122,6 +111,6 @@ jobs:
         run: npm run db:deploy
       - name: Run P2034 PostgreSQL integration test
         run: npx vitest run tests/integration/p2034-postgres.test.ts --reporter=verbose
-      - name: Show PostgreSQL logs on failure
+      - name: Show native PostgreSQL logs on failure
         if: failure()
-        run: docker logs "${{ job.services.postgres.id }}" 2>&1 || true
+        run: sudo journalctl -u postgresql --no-pager -n 100 || true
