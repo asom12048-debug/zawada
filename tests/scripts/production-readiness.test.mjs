@@ -8,6 +8,10 @@ const validBase = {
   MIGRATION_DATABASE_URL: "postgresql://jit_migrator:secret@db.example/prod?sslmode=verify-full",
   AUTH_SECRET: "a-secure-random-value-with-more-than-32-characters",
   AUTH_TRUST_HOST: "true",
+  REDIS_RATE_LIMIT_ENABLED: "true",
+  RATE_LIMIT_TRUSTED_PROXY: "true",
+  UPSTASH_REDIS_REST_URL: "https://redis.example.test",
+  UPSTASH_REDIS_REST_TOKEN: "ci-only-redis-token",
 };
 
 test("production env validation fails closed when values are absent", () => {
@@ -43,6 +47,23 @@ test("production env validation accepts separate least-privilege TLS roles", () 
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /validation passed/);
   assert.doesNotMatch(result.stdout, /a-secure-random-value/);
+});
+
+test("production env validation requires shared Redis rate limiting behind trusted ingress", () => {
+  for (const [name, value] of [
+    ["REDIS_RATE_LIMIT_ENABLED", "false"],
+    ["RATE_LIMIT_TRUSTED_PROXY", "false"],
+    ["UPSTASH_REDIS_REST_TOKEN", ""],
+    ["UPSTASH_REDIS_REST_URL", "http://redis.example.test"],
+  ]) {
+    const result = run({ ...validBase, [name]: value });
+    assert.notEqual(result.status, 0, `${name} must fail production validation`);
+  }
+  const missing = { ...validBase };
+  delete missing.UPSTASH_REDIS_REST_URL;
+  const result = run(missing);
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /UPSTASH_REDIS_REST_URL is required/);
 });
 
 test("production env validation rejects shared runtime and migration roles", () => {
