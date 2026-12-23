@@ -28,7 +28,7 @@ jobs:
       AUTH_TRUST_HOST: "true"
       CI: "true"
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Start isolated native PostgreSQL
         run: bash scripts/ci-start-postgres.sh zawada_collections_test
       - uses: actions/setup-node@v5

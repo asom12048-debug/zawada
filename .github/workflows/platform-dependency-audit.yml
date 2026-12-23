@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Audit all tracked files including hidden CI configs
         run: python3 scripts/audit-platform-dependencies.py --fail-on-runtime --json audit/platform-dependencies.json
       - name: Upload full audit evidence
