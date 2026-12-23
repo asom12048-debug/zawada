@@ -302,3 +302,44 @@
     padding: 0;
   }
 }
+
+
+/* Compact admin workspace: collapse the desktop rail track on phones. */
+@media (max-width: 780px) {
+  .hasad-workspace[data-ops-workspace="admin"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+    max-width: 100vw;
+    min-width: 0;
+  }
+
+  .hasad-workspace[data-ops-workspace="admin"] > .hasad-rail,
+  .hasad-workspace[data-ops-workspace="admin"] > .hasad-body {
+    grid-column: 1;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .hasad-workspace[data-ops-workspace="admin"] > .hasad-rail {
+    min-height: 0;
+    max-height: none;
+  }
+
+  .hasad-workspace[data-ops-workspace="admin"] .hasad-content,
+  .hasad-workspace[data-ops-workspace="admin"] .admin-list-page,
+  .hasad-workspace[data-ops-workspace="admin"] .admin-list-page > * {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .hasad-workspace[data-ops-workspace="admin"] .admin-list-page > section,
+  .hasad-workspace[data-ops-workspace="admin"] .data-table-shell {
+    min-width: 0;
+    max-width: 100%;
+  }
+}

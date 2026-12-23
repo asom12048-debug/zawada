@@ -16,5 +16,5 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
   ]);
   const initialId = typeof product === "string" ? product : undefined;
   const withPhotos = products.map(p => ({ ...p, galleryUrls: (galleries.get(p.id) ?? []).map(catalogGalleryPath) }));
-  return <WholesaleCatalog key={`${session.user.id}:${initialId ?? "all"}`} favoriteIds={favorites.map(row => row.productId)} products={withPhotos} title={settings.catalogTitle} initialId={initialId} />;
+  return <WholesaleCatalog key={`${session.user.id}:${initialId ?? "all"}`} scope={session.user.id} favoriteIds={favorites.map(row => row.productId)} products={withPhotos} title={settings.catalogTitle} initialId={initialId} />;
 }

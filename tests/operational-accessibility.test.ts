@@ -58,10 +58,12 @@ describe("إتاحة واجهات العمليات", () => {
 
   it("يوفر تسميات صريحة لحقول إثبات التسليم", () => {
     const text = source("src/components/warehouse/loading-delivery-board.tsx");
-    for (const field of ["driver", "recipient", "payment", "amount", "proof"]) {
+    for (const field of ["driver", "recipient", "amount", "proof"]) {
       expect(text).toContain(`htmlFor={\`${field}-\${card.orderId}\`}`);
       expect(text).toContain(`id={\`${field}-\${card.orderId}\`}`);
     }
+    expect(text).toContain('role="group" aria-label="طريقة الدفع"');
+    expect(text).toContain("<strong>نقدًا</strong>");
     expect(text).toContain('alt="معاينة صورة إثبات التسليم"');
   });
 

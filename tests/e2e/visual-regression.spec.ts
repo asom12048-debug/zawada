@@ -35,14 +35,17 @@ test.describe("visual regression matrix",()=>{
    await expect(page.getByRole("heading",{name:"واجهة اختبار الجوال"})).toBeVisible();
    const mobile=(page.viewportSize()?.width??1280)<=780;
    if(mobile){
-    if(kind==="admin"){
-     await expect(page.getByRole("button",{name:"القائمة"})).toBeVisible();
-    }else{
-     await expect(page.getByRole("navigation",{name:kind==="accounting"?"التنقل المالي":"التنقل الميداني"})).toBeVisible();
-    }
-    await page.getByRole("button",{name:"القائمة"}).click();
+    const menuToggle = kind === "admin"
+      ? page.getByRole("button", { name: "القائمة" })
+      : page.getByRole("navigation", { name: kind === "accounting" ? "التنقل المالي" : "التنقل الميداني" }).getByRole("button", { name: "القائمة" });
+    await expect(menuToggle).toBeVisible();
+    // Use the keyboard so the Next.js development portal cannot intercept a pointer click.
+    await menuToggle.focus();
+    await menuToggle.press("Enter");
+    await expect(menuToggle).toHaveAttribute("aria-expanded", "true");
    }
-   await expect(page.getByRole("navigation",{name:"التنقل الرئيسي"})).toBeVisible();
+   await expect(page.locator("#workspace-navigation")).toBeVisible();
+   await expect(page.locator("#workspace-navigation").getByRole("navigation", { name: "التنقل الرئيسي" })).toBeVisible();
    await assertNoPageOverflow(page);
    await attachScreenshot(page,testInfo,`${kind}-workspace`);
   });

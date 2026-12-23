@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { cartUnitCount, MAX_CART_QUANTITY, parseCart, serializeCart, setCartQuantity, type CartState } from "@/lib/cart";
 import { catalogChoices, catalogMatches } from "@/lib/catalog-facets";
+import { retailerCartStorageKey } from "@/lib/retailer-cart-storage";
 import { catalogProductPath } from "@/lib/catalog-product-path";
 import { changeCatalogFavorite } from "@/lib/hasad-catalog-favorite-action";
 import { CatalogImage } from "./catalog-product-media";
@@ -12,14 +13,14 @@ import { QuantityStepper } from "./ui/quantity-stepper";
 import "./hasad-catalog.css";
 
 type Product = { id: string; name: string; category: string; productType: string | null; brand: string | null; sku: string; unitSize: string; netPrice: string; wholesalePrice?: string; discountPercentage: string; cashbackPercentage: string; description?: string | null; imageUrl?: string | null; brandImageUrl?: string | null; galleryUrls?: string[] };
-const cartKey = "jit-retailer-cart";
 const money = new Intl.NumberFormat("ar-PS-u-nu-latn", { style: "currency", currency: "ILS" });
-export function WholesaleCatalog({ products, title, initialId, favoriteIds }: { products: Product[]; title: string; initialId?: string; favoriteIds: string[] }) {
+export function WholesaleCatalog({ products, title, initialId, favoriteIds, scope }: { products: Product[]; title: string; initialId?: string; favoriteIds: string[]; scope: string }) {
+  const cartKey = retailerCartStorageKey(scope);
   const initial = products.find(p => p.id === initialId);
   const [category, setCategory] = useState(initial?.category ?? ""); const [type, setType] = useState(initial?.productType ?? ""); const [brand, setBrand] = useState(initial?.brand ?? ""); const [query, setQuery] = useState(initial?.sku ?? ""); const [sort, setSort] = useState("");
   const [counts, setCounts] = useState<CartState>({}); const [onlyFavorites, setOnlyFavorites] = useState(false); const [status, setStatus] = useState(""); const [favoriteError, setFavoriteError] = useState(""); const [favoritePending, startFavoriteTransition] = useTransition();
   const favorites = new Set(favoriteIds);
-  useEffect(() => { try { setCounts(parseCart(localStorage.getItem(cartKey))); } catch { setStatus("تعذر قراءة السلة من هذا المتصفح."); } const sync = (event: StorageEvent) => { if (event.key === cartKey || event.key === null) setCounts(parseCart(event.newValue)); }; window.addEventListener("storage", sync); return () => window.removeEventListener("storage", sync); }, []);
+  useEffect(() => { try { setCounts(parseCart(localStorage.getItem(cartKey))); } catch { setStatus("تعذر قراءة السلة من هذا المتصفح."); } const sync = (event: StorageEvent) => { if (event.key === cartKey || event.key === null) setCounts(parseCart(event.newValue)); }; window.addEventListener("storage", sync); return () => window.removeEventListener("storage", sync); }, [cartKey]);
   const { categories, types, brands } = catalogChoices(products, category, type);
   const rows = catalogMatches(products, { category, type, brand, query }).filter(p => !onlyFavorites || favorites.has(p.id));
   if (sort) rows.sort((a,b) => (Number(a.netPrice) - Number(b.netPrice)) * (sort === "low" ? 1 : -1));
