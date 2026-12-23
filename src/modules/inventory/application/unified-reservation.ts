@@ -61,8 +61,10 @@ export async function reserveOrderUnified(command: UnifiedReservationCommand, ru
     }
     if (plan.allocations.some(item => !lineIds.has(item.allocation.orderItemId))) throw new Error('orphan allocation');
     const keys = new Set<string>();
+    // Use one snapshot for all expiry checks within this transaction attempt.
+    const validationTime = now();
     for (const item of plan.allocations) {
-      validateAllocation(item.allocation, item.ownership, now());
+      validateAllocation(item.allocation, item.ownership, validationTime);
       if (item.ownership.warehouseId !== command.warehouseId) throw new Error('warehouse mismatch');
       const key = JSON.stringify([item.allocation.orderItemId, item.allocation.locationId, item.allocation.lotId]);
       if (keys.has(key)) throw new Error('duplicate allocation identity');
