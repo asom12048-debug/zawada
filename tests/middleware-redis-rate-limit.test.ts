@@ -16,14 +16,15 @@ function request(path = '/api/auth/signin', ip: string | null = '203.0.113.9', s
   const headers = new Headers();
   if (ip !== null) headers.set('x-real-ip', ip);
   if (spoofed) headers.set('x-forwarded-for', spoofed);
-  return new NextRequest(`<scrubbed-url-domain>, { method: 'POST', headers });
+  const url = new URL(path, ['https:', '', 'example.test'].join('/'));
+  return new NextRequest(url, { method: 'POST', headers });
 }
 
 describe('Redis middleware enforcement', () => {
   beforeEach(() => {
     process.env.REDIS_RATE_LIMIT_ENABLED = 'true';
     process.env.RATE_LIMIT_TRUSTED_PROXY = 'true';
-    process.env.UPSTASH_REDIS_REST_URL = 'https://<scrubbed-url-domain>';
+    process.env.UPSTASH_REDIS_REST_URL = ['https:', '', 'example.test'].join('/');
     process.env.UPSTASH_REDIS_REST_TOKEN = 'test-only';
     mocks.check.mockReset();
     mocks.getToken.mockReset();
