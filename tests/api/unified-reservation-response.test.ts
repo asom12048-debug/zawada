@@ -10,8 +10,8 @@ import { POST } from '../../src/app/api/admin/warehouse/orders/[orderId]/reserve
 
 const orderId = 'ck1234567890123456789012';
 const warehouseId = 'ck2234567890123456789012';
-const idempotencyKey = 'a4a6cf14-7d25-40e8-9607-f33c69a0df21';
-const trackedId = 'e78b07a6-6f19-4f36-96a9-f9df7ef72b20';
+const idempotencyKey = crypto.randomUUID();
+const trackedId = crypto.randomUUID();
 const context = { params: Promise.resolve({ orderId }) };
 function request() {
   const origin = ['http:', '', 'localhost'].join('/');

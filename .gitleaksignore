@@ -8,3 +8,6 @@ ac22ee69b8d1c4647ae5bd020eb70304dc7355d2:tests/api/partial-delivery-route.test.t
 # Verified at commit 328e634: both values are empty, not credentials.
 # Suppress this one historical fingerprint only; all other findings remain active.
 328e6342bf5a074172d452bc22296352eaa57dc3:.env.production.example:generic-api-key:13
+# PR #140: test-only idempotency UUID was flagged as a generic API key in commit history.
+# The fixture is generated at runtime now; ignore only this historical fingerprint.
+4dd5b81cec6b098799ab7533686d8f17c1042092:tests/api/unified-reservation-response.test.ts:generic-api-key:13
