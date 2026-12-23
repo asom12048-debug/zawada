@@ -211,6 +211,7 @@ model CashAlert {
   isResolved Boolean @default(false)
   createdAt DateTime @default(now())
   resolvedAt DateTime?
+  resolvedById String?
   @@index([shiftId])
   @@index([isResolved, createdAt])
 }
