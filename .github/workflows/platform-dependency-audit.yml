@@ -1,0 +1,24 @@
+name: Audit retired hosting and container dependencies
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  repository-audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Audit all tracked files including hidden CI configs
+        run: python3 scripts/audit-platform-dependencies.py --fail-on-runtime --json audit/platform-dependencies.json
+      - name: Upload full audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: platform-dependency-audit-${{ github.sha }}
+          path: audit/platform-dependencies.json
+          if-no-files-found: error
+          retention-days: 14
