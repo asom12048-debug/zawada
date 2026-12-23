@@ -47,6 +47,29 @@ if (runtimeUrl && migrationUrl && runtimeUrl.username === migrationUrl.username)
   errors.push("DATABASE_URL and MIGRATION_DATABASE_URL must use different database roles");
 }
 
+// Production middleware fails closed for authentication and API mutations unless
+// a shared Redis limiter is enabled behind an explicitly trusted ingress.
+if (process.env.REDIS_RATE_LIMIT_ENABLED !== "true") {
+  errors.push("REDIS_RATE_LIMIT_ENABLED must be true in production");
+}
+if (process.env.RATE_LIMIT_TRUSTED_PROXY !== "true") {
+  errors.push("RATE_LIMIT_TRUSTED_PROXY must be true only when ingress overwrites x-real-ip");
+}
+const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN ?? "";
+if (!redisToken.trim()) errors.push("UPSTASH_REDIS_REST_TOKEN is required in production");
+const redisRawUrl = process.env.UPSTASH_REDIS_REST_URL ?? "";
+if (!redisRawUrl.trim()) {
+  errors.push("UPSTASH_REDIS_REST_URL is required in production");
+} else {
+  try {
+    const redisUrl = new URL(redisRawUrl);
+    if (redisUrl.protocol !== "https:") errors.push("UPSTASH_REDIS_REST_URL must use HTTPS");
+    if (!redisUrl.hostname || redisUrl.username || redisUrl.password) errors.push("UPSTASH_REDIS_REST_URL must be a valid HTTPS endpoint without embedded credentials");
+  } catch {
+    errors.push("UPSTASH_REDIS_REST_URL is not a valid URL");
+  }
+}
+
 if (errors.length) {
   console.error("Production environment validation failed:");
   for (const error of errors) console.error(`- ${error}`);
