@@ -57,10 +57,17 @@ describe('Redis middleware enforcement', () => {
     expect(response.headers.get('Retry-After')).toBe('5');
   });
 
-  it.each([null, '203.0.113.9, 198.51.100.2', 'not-an-ip'])('rejects absent or malformed trusted IP: %s', async ip => {
+  it.each([null, '203.0.113.9, 198.51.100.2', 'not-an-ip', '999.1.1.1', '01.2.3.4', '1:2:3:4:5:6:7', '1::2::3', 'fe80::1%eth0'])('rejects absent or malformed trusted IP: %s', async ip => {
     const response = await middleware(request('/api/auth/signin', ip));
     expect(response.status).toBe(503);
     expect(mocks.check).not.toHaveBeenCalled();
+  });
+
+  it('accepts compressed IPv6 from a configured trusted ingress', async () => {
+    mocks.check.mockResolvedValueOnce({ allowed: false, retryAfter: 4, count: 21 });
+    const response = await middleware(request('/api/auth/signin', '2001:db8::1'));
+    expect(response.status).toBe(429);
+    expect(mocks.check).toHaveBeenCalledWith(expect.objectContaining({ identity: '2001:db8::1' }));
   });
 
   it('refuses enforcement without a configured trusted proxy', async () => {
