@@ -1,6 +1,6 @@
 # NULL-lot rehearsal and release gate
 
-The dedicated `null-lot-rehearsal-postgres.yml` workflow provisions disposable PostgreSQL 16, applies existing migrations, asserts no duplicate NULL-lot identities, applies the **review-only** `null_lot_unique_not_distinct.sql` proposal only to that disposable database, verifies both indexes are valid and `indnullsnotdistinct`, then executes the opt-in concurrent insertion regression test. CI failures must block approval; a green run is not a production preflight.
+The dedicated `null-lot-rehearsal-postgres.yml` workflow provisions disposable PostgreSQL 16, applies existing migrations, asserts no duplicate NULL-lot identities across `StockBalance`, `FulfillmentAllocation`, and `CycleCountLine`, applies the **review-only** `null_lot_unique_not_distinct.sql` proposal only to that disposable database, verifies all three indexes are valid and `indnullsnotdistinct`, then executes the opt-in concurrent insertion regression test. CI failures must block approval; a green run is not a production preflight.
 
 ## Required before production
 1. Run read-only duplicate queries from `NULL_LOT_UNIQUENESS_MIGRATION.md` against the intended target database under a read-only role. Capture counts and affected identity keys, without exposing customer data in CI logs.
