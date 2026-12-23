@@ -24,7 +24,7 @@ export function workspaceGroup(kind: WorkspaceKind, href: string) {
 }
 
 export function workspaceSearch(value: string) {
- return value.normalize("NFKC").replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").toLowerCase().trim();
+ return value.normalize("NFKC").replace(/[\u064B-\u065F\u0670\u0640]/g, "").replace(/[أإآٱ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه").toLowerCase().trim();
 }
 
 export function workspaceSearchMatches(value: string, query: string) {
