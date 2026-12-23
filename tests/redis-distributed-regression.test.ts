@@ -6,8 +6,8 @@ const config = { url: 'https://<scrubbed-url-domain>', token: 'test-token', scop
 describe('shared Redis rate limit protocol', () => {
   it('shares a counter between independent callers for the same identity', async () => {
     const counters = new Map<string, number>();
-    const fetcher = vi.fn(async (_url: string, init: RequestInit) => {
-      const command = JSON.parse(String(init.body)) as string[];
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const command = JSON.parse(String(init?.body)) as string[];
       expect(command.slice(0, 3)).toEqual(['EVAL', LIMIT_SCRIPT, '1']);
       const key = command[3];
       const count = (counters.get(key) ?? 0) + 1;
@@ -26,8 +26,8 @@ describe('shared Redis rate limit protocol', () => {
 
   it('isolates identities and scopes in Redis keys', async () => {
     const keys: string[] = [];
-    const fetcher = vi.fn(async (_url: string, init: RequestInit) => {
-      keys.push((JSON.parse(String(init.body)) as string[])[3]);
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      keys.push((JSON.parse(String(init?.body)) as string[])[3]);
       return { ok: true, json: async () => ({ result: [1, 60000] }) } as Response;
     });
     await checkRedisRateLimit({ ...config, identity: '203.0.113.1', fetcher });
