@@ -1,5 +1,4 @@
 name: Concurrent shift settlement PostgreSQL
-
 on:
   pull_request:
     paths:
@@ -15,28 +14,13 @@ on:
       - "prisma/**"
       - ".github/workflows/concurrent-shift-settlement-postgres.yml"
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   concurrent-settlement:
     name: Concurrent shift settlement API / PostgreSQL
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: zawada_settlement_test
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres -d zawada_settlement_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/zawada_settlement_test?schema=public
       RUN_DB_TESTS: "true"
@@ -45,6 +29,8 @@ jobs:
       CI: "true"
     steps:
       - uses: actions/checkout@v5
+      - name: Start isolated native PostgreSQL
+        run: bash scripts/ci-start-postgres.sh zawada_settlement_test
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -59,4 +45,4 @@ jobs:
           npx vitest run tests/integration/concurrent-shift-settlement-postgres.test.ts --reporter=verbose
       - name: PostgreSQL logs on failure
         if: failure()
-        run: docker logs "${{ job.services.postgres.id }}" 2>&1 || true
+        run: sudo journalctl -u postgresql --no-pager -n 100 || true
