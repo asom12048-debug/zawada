@@ -1,7 +1,7 @@
 # Zawada — Database Integrity & Inventory Audit (Phase 2)
 
 **Audit Date:** 2026-12-23  
-**Base Commit:** `5495502cf06a5aa8f7f5fd4063a9f2b59f6a204b` (`main`)  
+**Base Commit:** `516d6daa9271044ef12e9cd6ea1d1c8f8e354428` (`main`, verified 2026-12-23)  
 **Status:** Investigation Complete — **Blocked** from production migration until real-data preflight & data-owner approval.
 
 ---
@@ -77,9 +77,9 @@ HAVING count(*) > 1;
 The repository already contains:
 - `prisma/migration-proposals/null_lot_unique_not_distinct.sql`:
   - Verifies PostgreSQL >= 15 (`server_version_num >= 150000`).
-  - Fails closed if duplicates exist in `StockBalance` or `FulfillmentAllocation`.
-  - Creates `UNIQUE INDEX ... NULLS NOT DISTINCT` on `StockBalance` and `FulfillmentAllocation`.
-  - **Gap Identified:** Does **not** guard `CycleCountLine` (`cycleCountId, locationId, productId, lotId`).
+  - Fails closed if duplicates exist in `StockBalance`, `FulfillmentAllocation`, or `CycleCountLine`.
+  - Creates `UNIQUE INDEX ... NULLS NOT DISTINCT` on all three tables: `StockBalance`, `FulfillmentAllocation`, and `CycleCountLine`.
+  - **Current main proposal includes:** `CycleCountLine` (`cycleCountId, locationId, productId, lotId`) as well as `StockBalance` and `FulfillmentAllocation`. The earlier statement that this table was omitted is stale and corrected by the current proposal.
 - `prisma/migration-proposals/reservation_idempotency_identity.sql`:
   - Proposes `ReservationIdempotency` table with strict uniqueness and CHECK constraints.
 
@@ -104,7 +104,13 @@ The repository already contains:
 
 ---
 
-## 5. Verification Status
+## 5. Follow-up correction on current main (2026-12-23)
+
+The current `main` version of `prisma/migration-proposals/null_lot_unique_not_distinct.sql` was re-read at commit `516d6daa9271044ef12e9cd6ea1d1c8f8e354428`. It contains duplicate preflight checks and `NULLS NOT DISTINCT` unique indexes for all three nullable-lot identities: `StockBalance`, `FulfillmentAllocation`, and `CycleCountLine`. Therefore, the earlier gap statement in this report is obsolete. This remains a review-only proposal, not an applied migration. No production database was queried or changed.
+
+The runtime helper `src/lib/stock-balance.ts` still performs `findFirst` followed by `update` or `create`. Existing Serializable transaction retry handles P2034, but does not by itself establish uniqueness for multiple NULL-lot rows. A complete fix must pair a database uniqueness guarantee with an atomic write path and a PostgreSQL concurrency regression test. Do not deploy the constraint until duplicate preflight and data-owner approval are complete.
+
+## 6. Verification Status
 
 | Check | Status |
 |---|---|
