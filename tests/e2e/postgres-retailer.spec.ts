@@ -53,12 +53,16 @@ test("Hasad mobile: real login, storefront, catalog, cart, wallet and statement"
   await captureMobile(page, info, "02-storefront");
 
   await page.goto("/retailer/catalog");
-  const add = page.getByRole("button", { name: /أضف للسلة/ }).first();
+  const firstProduct = page.locator(".product-card").first();
+  const productName = (await firstProduct.locator("h3").innerText()).trim();
+  const add = firstProduct.getByRole("button", { name: "أضف للسلة", exact: true });
   await expect(add).toBeVisible();
   await captureMobile(page, info, "03-catalog");
   await add.click();
+  await expect(page.getByRole("link", { name: "سلة الطلب (1)", exact: true })).toBeVisible();
   await page.goto("/retailer/cart");
   await expect(page.getByRole("region", { name: "أصناف سلة الطلب" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: productName })).toBeVisible();
   const submit = page.getByRole("button", { name: "تأكيد الطلب", exact: true });
   await expect(submit).toBeEnabled();
   await captureMobile(page, info, "04-cart");
@@ -82,6 +86,6 @@ test("Hasad mobile: real admin catalog", async ({ page }, info) => {
   test.setTimeout(90_000);
   await page.goto("/login?callbackUrl=%2Fadmin%2Fproducts");
   await signInDemo(page, "admin@jit.ps", "/admin/products");
-  await expect(page.getByRole("region", { name: "جدول الأصناف" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "الأصناف والأسعار والحالة" })).toBeVisible();
   await captureMobile(page, info, "08-admin-products");
 });

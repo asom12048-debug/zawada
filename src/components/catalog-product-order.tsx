@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { cartUnitCount, MAX_CART_QUANTITY, parseCart, serializeCart, setCartQuantity, type CartState } from "@/lib/cart";
+import { retailerCartStorageKey } from "@/lib/retailer-cart-storage";
 
-const cartKey = "jit-retailer-cart";
-export function CatalogProductOrder({ productId }: { productId: string }) {
+export function CatalogProductOrder({ productId, scope }: { productId: string; scope: string }) {
+  const cartKey = retailerCartStorageKey(scope);
   const [cart, setCart] = useState<CartState>({});
   const [amount, setAmount] = useState(1);
   const [loaded, setLoaded] = useState(false);
@@ -18,7 +19,7 @@ export function CatalogProductOrder({ productId }: { productId: string }) {
     function onStorage(event: StorageEvent) { if (event.key === cartKey || event.key === null) sync(); }
     sync(); window.addEventListener("storage", onStorage); window.addEventListener("pageshow", sync);
     return () => { window.removeEventListener("storage", onStorage); window.removeEventListener("pageshow", sync); };
-  }, []);
+  }, [cartKey]);
   const current = cart[productId] ?? 0;
   const remaining = Math.max(0, MAX_CART_QUANTITY - current);
   const selected = Math.min(amount, remaining);

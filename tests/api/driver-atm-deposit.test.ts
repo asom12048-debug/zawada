@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { testRequest } from "../helpers/test-request";
 
@@ -24,7 +25,7 @@ function post(amount: number) {
       shiftId: "ck1234567890123456789012",
       amount,
       receiptImageUrl: "https://receipts.example/deposit.png",
-      idempotencyKey: "e0d3f1ae-73d5-49f0-b7ab-1ec5dca14f75",
+      idempotencyKey: randomUUID(),
     }),
   }));
 }

@@ -12,7 +12,7 @@ import "./product-detail.css";
 
 const money = new Intl.NumberFormat("ar-PS-u-nu-latn", { style: "currency", currency: "ILS" });
 export default async function ProductDetailPage({ params }: { params: Promise<{ productId: string }> }) {
-  await requireRole(["RETAILER"]);
+  const session = await requireRole(["RETAILER"]);
   const { productId } = await params;
   if (!productId || productId.length > 160) notFound();
   const [product] = await storefrontProducts(productId);
@@ -37,7 +37,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
           <strong>سعر العلبة: <bdi>{money.format(current)}</bdi></strong>
         </div>
         {Number(product.cashbackPercentage) > 0 && <p>مكافآت <bdi>{product.cashbackPercentage}%</bdi></p>}
-        <CatalogProductOrder key={product.id} productId={product.id} />
+        <CatalogProductOrder key={`${session.user.id}:${product.id}`} scope={session.user.id} productId={product.id} />
         <CatalogProductShare key={`share:${product.id}`} productId={product.id} />
       </div>
     </div>
