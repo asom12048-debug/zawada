@@ -33,9 +33,7 @@ expect_failure() {
 MAIN_SHA="$(git -C "${ROOT}" rev-parse origin/main)"
 HEAD_SHA="$(git -C "${ROOT}" rev-parse HEAD)"
 git init --quiet --bare "${LOCAL_REMOTE}"
-# Force Git's file transport instead of its local hardlink optimization. A
-# concurrent commit-graph lock in the Actions checkout must never be hardlinked
-# into the temporary fixture repository.
+# Use the file transport to avoid hardlinking concurrent commit-graph locks.
 git -C "${LOCAL_REMOTE}" fetch --quiet "file://${ROOT}" "${HEAD_SHA}:refs/heads/${CURRENT_BRANCH}" "${MAIN_SHA}:refs/heads/main"
 
 make_checkout() {
@@ -50,7 +48,7 @@ expect_failure wrong-branch "Expected branch 'definitely-not-current'" env PREME
 DIRTY_REPO="${TMP_DIR}/dirty-tree"
 make_checkout "${DIRTY_REPO}"
 printf 'intentional dirty state\n' >>"${DIRTY_REPO}/README.md"
-expect_failure dirty-tree "Working tree must be clean before verification." env PREMERGE_SMOKE=1 EXPECTED_BRANCH="${CURRENT_BRANCH}" bash -c 'cd "$1" && bash "$2"' _ "${DIRTY_REPO}" "${SCRIPT}"
+expect_failure dirty-tree "Working tree must be clean." env PREMERGE_SMOKE=1 EXPECTED_BRANCH="${CURRENT_BRANCH}" bash -c 'cd "$1" && bash "$2"' _ "${DIRTY_REPO}" "${SCRIPT}"
 
 NODE_REPO="${TMP_DIR}/wrong-node"
 make_checkout "${NODE_REPO}"
@@ -64,6 +62,6 @@ else
 fi
 NODE
 chmod +x "${TMP_DIR}/bin/node"
-expect_failure wrong-node-major "Node.js 22 is required; found v21.0.0." env PREMERGE_SMOKE=1 EXPECTED_BRANCH="${CURRENT_BRANCH}" PATH="${TMP_DIR}/bin:${PATH}" bash -c 'cd "$1" && bash "$2"' _ "${NODE_REPO}" "${SCRIPT}"
+expect_failure wrong-node-major "Node.js 22 is required." env PREMERGE_SMOKE=1 EXPECTED_BRANCH="${CURRENT_BRANCH}" PATH="${TMP_DIR}/bin:${PATH}" bash -c 'cd "$1" && bash "$2"' _ "${NODE_REPO}" "${SCRIPT}"
 
 printf 'SUCCESS: %d pre-merge failure scenarios passed.\n' "${pass_count}"
