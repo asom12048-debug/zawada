@@ -23,6 +23,7 @@
 ## الإنتاج
 - مثال البيئة: [`.env.production.example`](.env.production.example)
 - النشر: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)
+- ترحيل الوسائط والرجوع: [`docs/MEDIA_MIGRATION_ROLLBACK.md`](docs/MEDIA_MIGRATION_ROLLBACK.md)
 - النسخ والاستعادة: [`docs/BACKUP_RESTORE.md`](docs/BACKUP_RESTORE.md)
 - الاستجابة للحوادث: [`docs/INCIDENT_RESPONSE.md`](docs/INCIDENT_RESPONSE.md)
 - قائمة الإصدار: [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md)

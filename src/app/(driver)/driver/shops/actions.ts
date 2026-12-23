@@ -10,6 +10,7 @@ import { fieldEnrollmentVerificationMode, verifyAgentPresence, verifyRetailerSms
 import { currentFieldAgent } from "@/lib/shop-field-agents";
 import { securityAudit } from "@/lib/security-audit";
 import { prisma } from "@/lib/prisma";
+import { createObjectMediaStore, stableMediaKey } from "@/lib/object-media";
 
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 const failure = (message: string) => ({ ok: false as const, message });
@@ -62,6 +63,11 @@ export async function enrollFieldShop(form: FormData) {
    await tx.$executeRaw`INSERT INTO "ShopFieldEnrollment" ("storeId", "agentId", "photo", "mime", "activationDigest") VALUES (${user.retailerStore.id}, ${agentId}, ${bytes}, ${mime}, ${activationDigest})`;
    return user.retailerStore.id;
   });
+  const objectStore = createObjectMediaStore();
+  if (objectStore) {
+   try { await objectStore.put(stableMediaKey("field-shop", storeId), bytes, mime); }
+   catch { /* Legacy PostgreSQL copy remains authoritative until migration verifies the object copy. */ }
+  }
   audit("SUCCESS", undefined, storeId);
   revalidatePath("/driver/shops");
   revalidatePath("/admin/shop-enrollment");

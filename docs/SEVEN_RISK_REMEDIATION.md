@@ -1,6 +1,6 @@
 # Zawada: seven-risk remediation tracker
 
-Status: scoped work, **not completed**. Baseline: `main` at `7886648188d1fe2b0f3615c34689d199b98456fc`. Do not deploy or merge behavioral changes without required CI and PostgreSQL E2E evidence.
+Status: implementation in progress. Existing baseline and partial remediations remain. Do not deploy or merge behavioral changes without required CI and PostgreSQL E2E evidence.
 
 ## Evidence and execution order
 

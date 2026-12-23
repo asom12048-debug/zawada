@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/authorize";
 import { CATALOG_GALLERY_LIMIT, isCatalogGalleryId } from "@/lib/catalog-gallery-path";
 import { CATALOG_IMAGE_MAX_BYTES, detectCatalogImage } from "@/lib/catalog-image-upload";
 import { prisma } from "@/lib/prisma";
+import { createObjectMediaStore, stableMediaKey } from "@/lib/object-media";
 
 type Result = { ok: true; id: string } | { ok: false; message: string };
 const fail = (message: string): Result => ({ ok: false, message });
@@ -28,6 +29,11 @@ export async function addGalleryImage(productId: string, form: FormData): Promis
       return tx.$executeRaw`INSERT INTO "CatalogGalleryImage" ("id", "productId", "slot", "bytes", "mime") SELECT ${id}::uuid, ${productId}, s.slot, ${bytes}, ${mime} FROM generate_series(1, ${CATALOG_GALLERY_LIMIT}::int) AS s(slot) WHERE NOT EXISTS (SELECT 1 FROM "CatalogGalleryImage" g WHERE g."productId" = ${productId} AND g."slot" = s.slot) ORDER BY s.slot LIMIT 1 ON CONFLICT ("productId", "slot") DO NOTHING`;
     });
     if (inserted !== 1) return fail("ما في مساحة إضافية في المعرض، أو الصنف لم يعد موجودًا.");
+    const store = createObjectMediaStore();
+    if (store) {
+      try { await store.put(stableMediaKey("gallery", `${productId}-${id}`), bytes, mime); }
+      catch { /* Keep the verified PostgreSQL copy until the migration job confirms the object. */ }
+    }
     refresh();
     return { ok: true, id };
   } catch { return fail("تعذّر حفظ الصورة. حاول مرة ثانية."); }
@@ -38,6 +44,11 @@ export async function removeGalleryImage(productId: string, id: string): Promise
   try {
     const deleted = await prisma.$executeRaw`DELETE FROM "CatalogGalleryImage" WHERE "productId" = ${productId} AND "id" = ${id}::uuid`;
     if (deleted !== 1) return fail("الصورة غير موجودة في هذا المعرض.");
+    const store = createObjectMediaStore();
+    if (store) {
+      try { await store.delete(stableMediaKey("gallery", `${productId}-${id}`)); }
+      catch { /* PostgreSQL deletion is authoritative; object cleanup is resumable by migration. */ }
+    }
     refresh();
     return { ok: true, id };
   } catch { return fail("تعذّر حذف الصورة."); }

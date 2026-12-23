@@ -17,6 +17,7 @@
     "db:deploy": "npm run db:schema:merge && tsx scripts/migrate.ts",
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio",
+    "media:migrate": "tsx scripts/migrate-media-to-object-storage.ts",
     "test": "npm run db:generate && vitest run",
     "test:run": "npm run db:generate && vitest run",
     "test:coverage": "npm run db:generate && vitest run --coverage",

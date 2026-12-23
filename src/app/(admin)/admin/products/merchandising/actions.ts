@@ -7,6 +7,7 @@ import { requireRole } from "@/lib/authorize";
 import { catalogImageUrl } from "@/lib/catalog-image-url";
 import { CATALOG_IMAGE_MAX_BYTES, detectCatalogImage } from "@/lib/catalog-image-upload";
 import { prisma } from "@/lib/prisma";
+import { createObjectMediaStore, stableMediaKey } from "@/lib/object-media";
 
 const fields = { mode: z.enum(["keep", "link", "upload", "remove"]), imageUrl: z.string().trim().max(2048).optional() };
 const productFields = z.object({ id: z.string().min(1).max(160), description: z.string().trim().max(1000), ...fields });
@@ -26,6 +27,8 @@ async function imageChange(form: FormData, mode: z.infer<typeof productFields>["
   const bytes = new Uint8Array(await file.arrayBuffer());
   const mime = detectCatalogImage(bytes);
   if (!mime || (file.type && file.type !== mime)) return { error: "صيغة الملف غير مدعومة. استخدم JPG أو PNG أو WebP." };
+  const store = createObjectMediaStore();
+  if (store) await store.put(stableMediaKey(kind, key), bytes, mime);
   const query = new URLSearchParams({ kind, key, v: randomUUID() });
   return { url: `/api/catalog-media?${query}`, bytes, mime };
 }
