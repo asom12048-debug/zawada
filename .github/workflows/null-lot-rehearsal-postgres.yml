@@ -17,19 +17,6 @@ jobs:
     name: NULL lot migration rehearsal / disposable PostgreSQL
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: zawada_null_lot_test
-        ports: ['5432:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres -d zawada_null_lot_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
     env:
       DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/zawada_null_lot_test?schema=public
       NULL_LOT_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/zawada_null_lot_test
@@ -42,6 +29,8 @@ jobs:
       CI: 'true'
     steps:
       - uses: actions/checkout@v5
+      - name: Start disposable native PostgreSQL 16
+        run: bash scripts/ci-start-postgres.sh zawada_null_lot_test
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -68,4 +57,4 @@ jobs:
         run: bash scripts/test-null-lot-backup-restore.sh
       - name: PostgreSQL logs on failure
         if: failure()
-        run: docker logs "${{ job.services.postgres.id }}" 2>&1 || true
+        run: sudo journalctl -u postgresql --no-pager -n 150 || true

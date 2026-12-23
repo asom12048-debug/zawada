@@ -1,5 +1,4 @@
 name: PostgreSQL concurrency repeatability
-
 on:
   pull_request:
     paths:
@@ -27,28 +26,13 @@ on:
       - "src/app/api/accountant/zero-out-shift/route.ts"
       - "prisma/**"
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   concurrency-repeatability:
     name: Five repetitions / independent PostgreSQL transactions
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_DB: zawada_stress_test
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres -d zawada_stress_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
+    timeout-minutes: 35
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/zawada_stress_test?schema=public
       RUN_DB_TESTS: "true"
@@ -57,6 +41,8 @@ jobs:
       CI: "true"
     steps:
       - uses: actions/checkout@v7
+      - name: Start isolated native PostgreSQL
+        run: bash scripts/ci-start-postgres.sh zawada_stress_test
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -80,4 +66,4 @@ jobs:
           done
       - name: PostgreSQL logs on failure
         if: failure()
-        run: docker logs "${{ job.services.postgres.id }}" 2>&1 || true
+        run: sudo journalctl -u postgresql --no-pager -n 100 || true
