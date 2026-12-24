@@ -89,28 +89,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --prefer-offline --ignore-scripts --no-audit --no-fund
       - name: Install locked Playwright Chromium and system dependencies
-        shell: bash
-        run: |
-          set -euo pipefail
-          disabled=()
-          restore_sources() {
-            for source in "${disabled[@]}"; do
-              sudo mv "${source}.playwright-disabled" "$source"
-            done
-          }
-          trap restore_sources EXIT
-          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
-            [ -f "$source" ] || continue
-            if grep -q 'packages.microsoft.com/ubuntu/24.04/prod' "$source"; then
-              if grep -E '^(deb |URIs:)' "$source" | grep -Ev 'packages.microsoft.com/ubuntu/24.04/prod' | grep -q .; then
-                echo "Mixed apt source file; refusing to disable: $source" >&2
-                exit 1
-              fi
-              sudo mv "$source" "${source}.playwright-disabled"
-              disabled+=("$source")
-            fi
-          done
-          npx --no-install playwright install --with-deps chromium
+        run: bash .github/scripts/install-playwright-chromium.sh
       - name: Run all Playwright projects in balanced shard
         run: npx --no-install playwright test --shard=${{ matrix.shard }}/4
       - name: Upload Playwright diagnostics
@@ -147,8 +126,8 @@ jobs:
         run: npm run db:generate
       - name: Apply migrations
         run: npm run db:deploy
-      - name: Install Chromium
-        run: npx --no-install playwright install --with-deps chromium
+      - name: Install locked Playwright Chromium and system dependencies
+        run: bash .github/scripts/install-playwright-chromium.sh
       - name: PostgreSQL E2E browser test
         run: npm run test:e2e:db
       - name: Upload PostgreSQL browser diagnostics
