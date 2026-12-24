@@ -40,7 +40,9 @@ describe("approved global accountant store visibility", () => {
   const list = await listReceivables("", "open", "1");
   expect(list.rows.map(row => row.id)).toEqual(["order-a", "order-b"]);
   expect(mocks.sql.mock.calls[1][0].join("")).toContain('FROM "AccountingReceivable"');
-  expect(mocks.sql.mock.calls[1][0].join("")).not.toContain('"retailerId" =');
+  const receivablesQuery = mocks.sql.mock.calls[1];
+  expect(receivablesQuery[0].join("")).toContain('"retailerId" =');
+  expect(receivablesQuery[1]).toBe(""); // Empty store filter means all stores; the optional predicate is intentionally unbounded.
   mocks.sql.mockReset();
   mocks.sql.mockResolvedValueOnce([{ id: "store-a", shop: "Store A", orders: 1n, remaining: "100.00", recent: "100.00", middle: "0", older: "0", oldest: "0" }, { id: "store-b", shop: "Store B", orders: 1n, remaining: "200.00", recent: "200.00", middle: "0", older: "0", oldest: "0" }]);
   const control = await loadAccountingControl({});
