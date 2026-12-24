@@ -33,7 +33,7 @@ datasource db {
 }
 ```
 
-لا تضف `DATABASE_URL` داخل `schema.prisma`؛ اقرأه من إعداد CLI:
+لا تضف `ZAWADA_DATABASE_URL` داخل `schema.prisma`؛ اقرأه من إعداد CLI:
 
 ```ts
 import "dotenv/config";
@@ -42,14 +42,14 @@ import { defineConfig } from "prisma/config";
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: { path: "prisma/migrations" },
-  datasource: { url: process.env.DATABASE_URL },
+  datasource: { url: process.env.ZAWADA_DATABASE_URL },
 });
 ```
 
 استخدم قاعدة PostgreSQL محلية معزولة، ولا تستخدم بيانات اعتماد الإنتاج:
 
 ```dotenv
-DATABASE_URL="postgresql://USER:LOCAL_PASSWORD@127.0.0.1:5432/zawada_dev?schema=public"
+ZAWADA_DATABASE_URL="postgresql://USER:LOCAL_PASSWORD@127.0.0.1:5432/zawada_dev?schema=public"
 ```
 
 ## إنشاء Prisma Client والاتصال
@@ -66,8 +66,8 @@ npm run db:check-client
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
 
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) throw new Error("DATABASE_URL is required");
+const connectionString = process.env.ZAWADA_DATABASE_URL;
+if (!connectionString) throw new Error("ZAWADA_DATABASE_URL is required");
 
 const adapter = new PrismaPg({
   connectionString,
@@ -100,7 +100,7 @@ npm run test:run
 npm run build
 ```
 
-ابدأ PostgreSQL كخدمة أصلية في نظام التشغيل، واضبط `DATABASE_URL` لقاعدة مناسبة. لا يحتاج البناء إلى تشغيل صورة حاوية. شغّل `npm run dev` للتطوير أو `npm run start` بعد البناء. راجع `README.md` و`docs/deployment/NO_CONTAINER_MIGRATION.md`.
+ابدأ PostgreSQL كخدمة أصلية في نظام التشغيل، واضبط `ZAWADA_DATABASE_URL` لقاعدة مناسبة. لا يحتاج البناء إلى تشغيل صورة حاوية. شغّل `npm run dev` للتطوير أو `npm run start` بعد البناء. راجع `README.md` و`docs/deployment/NO_CONTAINER_MIGRATION.md`.
 
 ## فحص الصحة
 
@@ -435,17 +435,17 @@ pg_isready -h 127.0.0.1 -p 5432
 - `Cannot find module '@/generated/prisma/client'`: نفّذ `npm ci` ثم `npm run db:generate`، وتحقق من `src/generated/prisma/client.ts`.
 - `Cannot find package 'prisma/config'`: تحقق من إصدار Prisma والتثبيت عبر `npm ls prisma`.
 - `P1000`: راجع بيانات الدخول، واختبر اتصالًا محليًا عبر `psql -h 127.0.0.1 -U USER -d DATABASE -c 'SELECT 1'`.
-- `P1001`: تحقق من تشغيل PostgreSQL و`PGHOST` و`PGPORT` و`DATABASE_URL`.
+- `P1001`: تحقق من تشغيل PostgreSQL و`PGHOST` و`PGPORT` و`ZAWADA_DATABASE_URL`.
 - `P2025`: تحقق من المعرّف والملكية وتزامن الحذف.
 - `P2002`: تحقق من البريد وSKU و`idempotencyKey` الفريد.
-- `DATABASE_URL is required`: تحقق من وجود `.env` في جذر المشروع دون طباعة قيمته.
+- `ZAWADA_DATABASE_URL is required`: تحقق من وجود `.env` في جذر المشروع دون طباعة قيمته.
 - فشل الترحيلات: افحص `prisma/migrations` وجدول `_AppMigration`، ولا تسجل ترحيلًا فاشلًا على أنه ناجح.
 - فشل Seed: تحقق من `upsert` والقيود الفريدة، ولا تستخدم بيانات الإنتاج.
 - HTTP 503: افحص `GET /api/health?mode=live` و`GET /api/health`، وسجلات عملية Node.js وخدمة PostgreSQL.
 - فشل Build: شغّل `npm run db:generate` ثم `npm run typecheck` ثم `npm test` ثم `npx next build`.
 - فشل npm Registry: `npm config get registry` ثم `npm ping`.
 
-لإرسال بلاغ دون أسرار أرفق إصدار Node وnpm وPrisma، وأول خطأ، ونظام التشغيل، ونتيجة فحص Liveness/Readiness. لا ترفق `AUTH_SECRET` أو `DATABASE_URL` كاملًا.
+لإرسال بلاغ دون أسرار أرفق إصدار Node وnpm وPrisma، وأول خطأ، ونظام التشغيل، ونتيجة فحص Liveness/Readiness. لا ترفق `AUTH_SECRET` أو `ZAWADA_DATABASE_URL` أو `ZAWADA_MIGRATION_DATABASE_URL` كاملًا.
 
 ## اختبار PostgreSQL و`P2034`
 
@@ -455,7 +455,7 @@ pg_isready -h 127.0.0.1 -p 5432
 RUN_DB_TESTS=true npx vitest run tests/integration/p2034-postgres.test.ts
 ```
 
-يمكن تشغيل مجموعة اختبارات قاعدة البيانات باستخدام `npm run test:db` مع PostgreSQL محلي جاهز و`DATABASE_URL` لقاعدة اختبار. لا تستخدم الإنتاج.
+يمكن تشغيل مجموعة اختبارات قاعدة البيانات باستخدام `npm run test:db` مع PostgreSQL محلي جاهز و`DATABASE_URL` لقاعدة اختبار محلية خاصة بأدوات الاختبار فقط؛ تشغيل التطبيق يستخدم `ZAWADA_DATABASE_URL`. لا تستخدم الإنتاج.
 
 في GitHub Actions يستخدم `.github/workflows/p2034-postgres.yml` PostgreSQL 16 أصليًا على runner مؤقت مع `scripts/ci-start-postgres.sh`، بدل خدمة حاويات. يظل `RUN_DB_TESTS=true` وفحص Prisma Client والترحيلات واختبار التزامن مفعّلين. راجع ملف workflow نفسه لأي تغييرات لاحقة في الكاش أو خطوات التنفيذ.
 

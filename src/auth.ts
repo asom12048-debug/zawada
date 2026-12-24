@@ -16,7 +16,7 @@ export async function authorizeCredentials(raw: unknown) {
       const identifier = parsed.data.email.toLowerCase();
       const phone = normalizeRetailerPhone(identifier);
       const alias = /^shop-[a-f0-9-]{36}@retailer\.invalid$/.test(identifier);
-      const select = { id: true, name: true, email: true, passwordHash: true, role: true } as const;
+      const select = { id: true, name: true, email: true, passwordHash: true, role: true, disabledAt: true } as const;
       let user;
       let eligible = true;
       if (phone) {
@@ -32,11 +32,12 @@ export async function authorizeCredentials(raw: unknown) {
         user = eligible ? await prisma.user.findUnique({ where: { email: identifier }, select }) : null;
       }
       const passwordMatches = await compare(parsed.data.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
-      if (!user || !eligible || !passwordMatches) return null;
+      if (!user || !eligible || !passwordMatches || user.disabledAt) return null;
       return { id: user.id, name: user.name, email: phone || alias ? undefined : user.email, role: user.role, credentialVersion: credentialVersion(user.passwordHash) };
 }
 
 export const authOptions: NextAuthOptions = {
+  secret: process.env.AUTH_SECRET,
   pages: { signIn: "/login" },
   session: { strategy: "jwt" },
   callbacks: {
@@ -56,8 +57,8 @@ export const authOptions: NextAuthOptions = {
         token.credentialVersion = user.credentialVersion;
       }
       if (typeof token.id !== "string" || typeof token.credentialVersion !== "string") return invalidate();
-      const account = await prisma.user.findUnique({ where: { id: token.id }, select: { passwordHash: true, role: true } });
-      if (!account || !matchesCredentialVersion(token.credentialVersion, account.passwordHash)) return invalidate();
+      const account = await prisma.user.findUnique({ where: { id: token.id }, select: { passwordHash: true, role: true, disabledAt: true } });
+      if (!account || account.disabledAt || !matchesCredentialVersion(token.credentialVersion, account.passwordHash)) return invalidate();
       token.role = account.role;
       return token;
     },

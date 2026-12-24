@@ -53,6 +53,10 @@ const u = new URL(process.env.DATABASE_URL);
 const name = decodeURIComponent(u.pathname.slice(1));
 if (!["postgres:", "postgresql:"].includes(u.protocol) || !["localhost", "127.0.0.1", "[::1]"].includes(u.hostname) || !/^[a-z0-9_]+_test$/i.test(name)) process.exit(2);
 ' || fail 'Refusing database operations outside a local _test database.'
+# Pin both application and migration processes to the already-validated local
+# _test URL. Never inherit a stale remote ZAWADA_* value into this harness.
+export ZAWADA_DATABASE_URL="$DATABASE_URL"
+export ZAWADA_MIGRATION_DATABASE_URL="$DATABASE_URL"
 export AUTH_SECRET="${AUTH_SECRET:-premerge-local-only-secret-change-me}"
 export AUTH_TRUST_HOST="${AUTH_TRUST_HOST:-true}"
 npm ci --prefer-offline --no-audit --no-fund

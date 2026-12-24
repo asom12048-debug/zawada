@@ -16,3 +16,15 @@ export function resolveMigrationDatabaseUrl(env = process.env) {
     return undefined;
   }
 }
+
+
+export function resolvePrismaConfigDatabaseUrl(env = process.env) {
+  const migrationUrl = env.ZAWADA_MIGRATION_DATABASE_URL?.trim();
+  const runtimeUrl = env.ZAWADA_DATABASE_URL?.trim();
+  const productionRuntime = env.NODE_ENV === "production" && env.NEXT_PHASE !== "phase-production-build";
+
+  if (productionRuntime) return migrationUrl || undefined;
+  if (migrationUrl) return migrationUrl;
+  if (env.NODE_ENV === "production") return runtimeUrl || undefined;
+  return runtimeUrl || resolveMigrationDatabaseUrl(env);
+}

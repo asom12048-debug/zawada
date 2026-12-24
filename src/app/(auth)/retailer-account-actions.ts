@@ -12,7 +12,7 @@ const invalid = { ok: false as const, message: "تعذّر تأكيد الكود
 const recoveryDisabled = { ok: false as const, message: "استعادة كلمة المرور عبر الرسائل متوقفة. تواصل مع الإدارة." };
 const blocked = new Error("verification rate capped");
 export async function requestRetailerCode(purpose: Purpose, input: string) {
-  // Deny before database access or Twilio calls, including direct Server Action invocation.
+  // Deny before database access or external SMS provider calls, including direct Server Action invocation.
   if (purpose === "reset") return recoveryDisabled;
   if (purpose !== "register" || typeof input !== "string" || input.length > 40) return { ok: false as const, message: "تحقق من رقم الهاتف." };
   const phone = normalizeRetailerPhone(input);
@@ -51,6 +51,7 @@ async function approved(phone: string, token: string, rawCode: string) {
 }
 
 export async function registerRetailer(input: unknown, phoneInput: string, token: string, code: string) {
+  if (!retailerSmsReady("register")) return { ok: false as const, message: "التسجيل عبر الرسائل غير متاح حاليًا. تواصل مع الإدارة أو مندوب مخوّل." };
   const parsed = retailerRegistration.safeParse(input);
   const phone = typeof phoneInput === "string" && phoneInput.length <= 40 ? normalizeRetailerPhone(phoneInput) : null;
   if (!parsed.success || !phone) return { ok: false as const, message: "تحقق من الاسم الرباعي، بيانات المحل، الإحداثيات وكلمة المرور." };

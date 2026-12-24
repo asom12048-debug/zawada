@@ -16,6 +16,7 @@ export async function GET(request: Request) {
         { name: { contains: query, mode: "insensitive" } },
         { email: { contains: query, mode: "insensitive" } },
         { id: { equals: query } },
+        { retailerStore: { is: { shopName: { contains: query, mode: "insensitive" } } } },
       ] },
       select: { id: true, name: true, role: true },
       take: 10,

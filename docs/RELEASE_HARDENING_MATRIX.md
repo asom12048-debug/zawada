@@ -4,13 +4,13 @@
 
 ## P0: Distributed rate limiting
 
-Current `src/middleware.ts` already supports `REDIS_RATE_LIMIT_ENABLED=true` with `checkRedisRateLimit` and requires `RATE_LIMIT_TRUSTED_PROXY=true` and a validated `x-real-ip`; if Redis enforcement is enabled and fails, requests in protected classes return 503. Production also returns 503 for protected classes when Redis enforcement is disabled. The in-memory Map fallback is for non-production only. **Do not enable trusted proxy mode until the ingress overwrites client-provided IP headers.**
+Current `src/middleware.ts` already supports `DISTRIBUTED_RATE_LIMIT_ENABLED=true` with `checkDistributedRateLimit` and requires `RATE_LIMIT_TRUSTED_PROXY=true` and a validated `x-real-ip`; if distributed rate-limit enforcement is enabled and fails, requests in protected classes return 503. Production also returns 503 for protected classes when distributed rate-limit enforcement is disabled. The in-memory Map fallback is for non-production only. **Do not enable trusted proxy mode until the ingress overwrites client-provided IP headers.**
 
-- [ ] Configure a supported shared Redis REST service, `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` via the hosting secret manager, not repository files.
+- [ ] Configure a newly provisioned provider implementing the Redis-compatible REST contract, `DISTRIBUTED_RATE_LIMIT_REST_URL` and `DISTRIBUTED_RATE_LIMIT_REST_TOKEN` via the hosting secret manager, not repository files.
 - [ ] Verify ingress strips/overwrites untrusted `x-real-ip` and `x-forwarded-for`; document actual proxy hops and test spoofed IP attempts.
-- [ ] Set `RATE_LIMIT_TRUSTED_PROXY=true` only after verifying trusted ingress; set `REDIS_RATE_LIMIT_ENABLED=true` and verify a valid client receives expected 429 and `Retry-After` at thresholds.
-- [ ] Test concurrent traffic from two independent application instances using the same Redis backend, including auth and mutation routes.
-- [ ] Simulate Redis outage and malformed client IP: verify fail-closed 503 for protected routes, without leaking secrets; ensure health checks and incident runbooks account for this.
+- [ ] Set `RATE_LIMIT_TRUSTED_PROXY=true` only after verifying trusted ingress; set `DISTRIBUTED_RATE_LIMIT_ENABLED=true` and verify a valid client receives expected 429 and `Retry-After` at thresholds.
+- [ ] Test concurrent traffic from two independent application instances using the same newly provisioned shared rate-limit backend, including auth and mutation routes.
+- [ ] Simulate rate-limit provider outage and malformed client IP: verify fail-closed 503 for protected routes, without leaking secrets; ensure health checks and incident runbooks account for this.
 - [ ] Attach redacted run logs, configuration owner, alert links, and rollback/disable policy. Do not weaken the fail-closed production behavior to make tests pass.
 
 ## P0: Access control and tenant isolation

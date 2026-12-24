@@ -13,7 +13,7 @@ The application uses Auth.js credentials authentication from `src/auth.ts`.
 - Unknown or ineligible accounts are checked against a fixed dummy bcrypt digest to reduce account-enumeration timing differences.
 - JWT processing reloads the account role from PostgreSQL.
 - A credential version derived from the stored password hash and authentication secret invalidates the session when the password hash changes.
-- Authentication secrets are read from `AUTH_SECRET`, with `NEXTAUTH_SECRET` as a compatibility fallback.
+- Authentication secrets are read from `AUTH_SECRET`, with `AUTH_SECRET` as a compatibility fallback.
 
 ## Application roles and authorization boundaries
 
@@ -65,15 +65,15 @@ Each transition requires server-side role checks, validation, idempotency where 
 | --- | --- | --- | --- | --- | --- |
 | Local development | Developer-only execution with non-production data | Unassigned | Unassigned | Unassigned | Repository procedures exist |
 | CI | Automated checks with ephemeral PostgreSQL and test-only values | Repository maintainer | Unassigned | Not applicable | Repository workflow exists |
-| Staging | Production-like validation using an immutable image digest | **Unassigned blocker** | **Unassigned blocker** | **Unassigned blocker** | External evidence required |
+| Staging | Native Node.js/systemd validation using a verified release artifact checksum | **Unassigned blocker** | **Unassigned blocker** | **Unassigned blocker** | External evidence required |
 | Production | Customer workload after a recorded GO decision | **Unassigned blocker** | **Unassigned blocker** | **Unassigned blocker** | NO-GO |
 
 Named owners must be recorded before issue #27 can close. Do not insert private contact details into this file; use accountable GitHub handles, team names, or approved organizational role names.
 
 ## PostgreSQL roles
 
-- Runtime role: supplied only through `DATABASE_URL`; must be least privilege and must not perform schema migrations or administrative DDL.
-- Migration role: supplied only through `MIGRATION_DATABASE_URL`; must be available to deployment/migration jobs and must not be injected into the running application.
+- Runtime role: supplied only through `ZAWADA_DATABASE_URL`; must be least privilege and must not perform schema migrations or administrative DDL.
+- Migration role: supplied only through `ZAWADA_MIGRATION_DATABASE_URL`; must be available to deployment/migration jobs and must not be injected into the running application.
 - The two connection URLs must use different database usernames.
 - Staging and production database roles, grants, TLS verification, and provider identities require external sanitized evidence.
 
@@ -84,8 +84,8 @@ Values must never be committed or copied into evidence.
 | Name | Consumer | Expected owner | Status |
 | --- | --- | --- | --- |
 | `AUTH_SECRET` | Running application authentication | Security/platform owner | Owner unassigned |
-| `DATABASE_URL` | Running application database access | Database/platform owner | Owner unassigned |
-| `MIGRATION_DATABASE_URL` | Deployment migration job only | Database/platform owner | Owner unassigned |
+| `ZAWADA_DATABASE_URL` | Running application database access | Database/platform owner | Owner unassigned |
+| `ZAWADA_MIGRATION_DATABASE_URL` | Deployment migration job only | Database/platform owner | Owner unassigned |
 | `AUTH_TRUST_HOST` | Running application host validation behavior | Platform owner | Owner unassigned |
 | `RECEIPT_IMAGE_HOSTS` | Receipt image allowlist | Security/application owner | Owner unassigned |
 | `REQUIRE_DRIVER_DELIVERY_PROOF` | Delivery-proof policy | Product/security owner | Owner unassigned |

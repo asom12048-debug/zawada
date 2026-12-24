@@ -109,3 +109,8 @@ Notable open PRs requiring triage (no merges performed):
 2. **Phase 3 (P0):** Audit full financial flow, idempotency, and concurrency (`docs/FINANCIAL_FLOW_AUDIT.md`).
 3. **Phase 4 (P1):** Audit and design partial delivery, healthy returns, and damaged goods flow.
 4. **Phase 5 (P0):** Audit Authentication, Authorization, and Security (`docs/SECURITY_AUDIT.md`).
+
+
+## Update — 2026-12-24: clean external-provider baseline
+
+The earlier audit's Redis-backed limiter path has since been detached from its former vendor-specific environment names. The runtime now uses `src/lib/distributed-rate-limit.mjs` with a provider-neutral Redis-compatible REST contract; production remains fail-closed until a newly provisioned backend and trusted ingress are configured. The direct SMS vendor adapter and private Prisma engine mirror integration were removed. SMS and self-service email recovery are disabled until replacement adapters are reviewed. See `docs/INTEGRATIONS.md` for the current connection inventory. This cleanup did not delete database tables, user records, inventory, orders, audit history, or backups.

@@ -57,6 +57,8 @@ jobs:
         run: npm run test:coverage:threshold-failure
       - name: Verify Prisma Client matches inputs
         run: npm run db:check-client
+      - name: Test database and deployment script helpers
+        run: npm run test:prisma-preflight
       - name: Apply migrations
         run: npm run db:deploy
       - name: Verify historical Cashback backfill

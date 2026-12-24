@@ -1,5 +1,5 @@
 export declare const LIMIT_SCRIPT: string;
-export declare function checkRedisRateLimit(options: {
+export declare function checkDistributedRateLimit(options: {
   url: string | undefined;
   token: string | undefined;
   identity: string;

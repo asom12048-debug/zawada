@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 /** Stable security stamp shared by the current auth provider and any v4 migration. */
-export function credentialVersion(storedBcrypt: string, secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET) {
+export function credentialVersion(storedBcrypt: string, secret = process.env.AUTH_SECRET) {
   if (!secret) throw new Error("Missing authentication secret");
   return createHmac("sha256", secret).update("hasad:credential-version:v1\0").update(storedBcrypt).digest("hex");
 }

@@ -1,8 +1,8 @@
 import pg from 'pg';
 
 // Read-only preflight: no DDL, DML, or automatic reconciliation.
-const url = process.env.NULL_LOT_AUDIT_DATABASE_URL;
-if (!url) throw new Error('NULL_LOT_AUDIT_DATABASE_URL is required; no database was scanned');
+const url = process.env.ZAWADA_NULL_LOT_AUDIT_DATABASE_URL;
+if (!url) throw new Error('ZAWADA_NULL_LOT_AUDIT_DATABASE_URL is required; no database was scanned');
 const parsed = new URL(url);
 if (!['postgres:', 'postgresql:'].includes(parsed.protocol)) throw new Error('PostgreSQL connection URL required');
 const client = new pg.Client({ connectionString: url, application_name: 'null-lot-readonly-preflight', statement_timeout: 30000, query_timeout: 35000 });

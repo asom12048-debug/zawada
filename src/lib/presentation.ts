@@ -3,7 +3,7 @@ export const orderStatusLabels: Record<string, string> = {
   LOADED_ON_VEHICLE: "تم التحميل للتوزيع",
   DELIVERED_PAID: "تم التسليم والتحصيل",
   DELIVERED_CREDIT: "تم التسليم بالآجل",
-  POSTPONED_CLOSED: "مؤجل أو مغلق",
+  POSTPONED_CLOSED: "ملغى",
 };
 export const shiftStatusLabels: Record<string, string> = { OPEN: "وردية مفتوحة", ZEROED_OUT: "تمت التسوية" };
 export function orderStatusLabel(status: string){ return orderStatusLabels[status] ?? status; }

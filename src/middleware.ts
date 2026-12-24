@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
-import { checkRedisRateLimit } from "./lib/redis-rate-limit.mjs";
+import { checkDistributedRateLimit } from "./lib/distributed-rate-limit.mjs";
 import { isValidClientIp } from "./lib/trusted-client-ip.mjs";
 
 const PUBLIC = ["/login", "/api/auth", "/api/health", "/api/public-product-media", "/products", "/_next", "/favicon.ico", "/zawada-mark.svg", "/zawada-mobile.svg", "/robots.txt", "/sitemap.xml"];
@@ -17,24 +17,26 @@ function rateLimitUnavailable() {
 }
 async function rateLimit(req: Request, pathname: string) {
   const isAuth = pathname.startsWith("/api/auth/");
-  const isMutation = pathname.startsWith("/api/") && !["GET", "HEAD", "OPTIONS"].includes(req.method);
+  // Next.js Server Actions POST to page routes, not necessarily /api. Protect every
+  // non-safe HTTP method so those mutations cannot bypass the shared limiter.
+  const isMutation = !["GET", "HEAD", "OPTIONS"].includes(req.method);
   if (!isAuth && !isMutation) return null;
   const limit = isAuth ? 20 : 120;
-  if (process.env.REDIS_RATE_LIMIT_ENABLED === "true") {
+  if (process.env.DISTRIBUTED_RATE_LIMIT_ENABLED === "true") {
     try {
       // Enable only after ingress overwrites client-supplied x-real-ip with a verified address.
       if (process.env.RATE_LIMIT_TRUSTED_PROXY !== "true") throw new Error("Trusted ingress not configured");
       const identity = req.headers.get("x-real-ip");
       if (!isValidClientIp(identity)) throw new Error("Missing or invalid trusted client IP");
-      const result = await checkRedisRateLimit({
-        url: process.env.UPSTASH_REDIS_REST_URL,
-        token: process.env.UPSTASH_REDIS_REST_TOKEN,
+      const result = await checkDistributedRateLimit({
+        url: process.env.DISTRIBUTED_RATE_LIMIT_REST_URL,
+        token: process.env.DISTRIBUTED_RATE_LIMIT_REST_TOKEN,
         identity, scope: isAuth ? "auth" : "mutation", limit, windowMs: WINDOW_MS,
       });
       if (result.allowed) return null;
       return NextResponse.json({ error: "Too many requests" }, { status: 429, headers: { "Retry-After": String(result.retryAfter), "Cache-Control": "no-store" } });
     } catch {
-      // No local fallback when Redis enforcement is enabled.
+      // No local fallback when distributed rate-limit enforcement is enabled.
       return rateLimitUnavailable();
     }
   }
@@ -84,7 +86,7 @@ export default async function middleware(req: NextRequest) {
   const limited = await rateLimit(req, pathname); if (limited) return limited;
   if (pathname === "/api/internal/session-state") return NextResponse.next();
   if (isPublic(pathname)) return NextResponse.next();
-  const secret = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET;
+  const secret = process.env.AUTH_SECRET;
   if (!secret) return NextResponse.json({ error: "Authentication unavailable" }, { status: 503, headers: { "Cache-Control": "no-store" } });
   const token = await getToken({ req, secret });
   if (!token || typeof token.id !== "string" || typeof token.credentialVersion !== "string") return unauthorized(req, pathname);

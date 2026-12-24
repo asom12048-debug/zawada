@@ -2,40 +2,40 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const mocks = vi.hoisted(() => ({ check: vi.fn(), getToken: vi.fn() }));
-vi.mock('@/lib/redis-rate-limit.mjs', () => ({ checkRedisRateLimit: mocks.check }));
+vi.mock('@/lib/distributed-rate-limit.mjs', () => ({ checkDistributedRateLimit: mocks.check }));
 vi.mock('next-auth/jwt', () => ({ getToken: mocks.getToken }));
 import middleware from '../src/middleware';
 
 const saved = {
-  enabled: process.env.REDIS_RATE_LIMIT_ENABLED,
+  enabled: process.env.DISTRIBUTED_RATE_LIMIT_ENABLED,
   trusted: process.env.RATE_LIMIT_TRUSTED_PROXY,
-  url: process.env.UPSTASH_REDIS_REST_URL,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN,
+  url: process.env.DISTRIBUTED_RATE_LIMIT_REST_URL,
+  token: process.env.DISTRIBUTED_RATE_LIMIT_REST_TOKEN,
 };
-function request(path = '/api/auth/signin', ip: string | null = '203.0.113.9', spoofed?: string) {
+function request(path = '/api/auth/signin', ip: string | null = '203.0.113.9', spoofed?: string, method = 'POST') {
   const headers = new Headers();
   if (ip !== null) headers.set('x-real-ip', ip);
   if (spoofed) headers.set('x-forwarded-for', spoofed);
   const url = new URL(path, ['https:', '', 'example.test'].join('/'));
-  return new NextRequest(url, { method: 'POST', headers });
+  return new NextRequest(url, { method, headers });
 }
 
-describe('Redis middleware enforcement', () => {
+describe('provider-neutral rate-limit middleware enforcement', () => {
   beforeEach(() => {
-    process.env.REDIS_RATE_LIMIT_ENABLED = 'true';
+    process.env.DISTRIBUTED_RATE_LIMIT_ENABLED = 'true';
     process.env.RATE_LIMIT_TRUSTED_PROXY = 'true';
-    process.env.UPSTASH_REDIS_REST_URL = ['https:', '', 'example.test'].join('/');
-    process.env.UPSTASH_REDIS_REST_TOKEN = 'test-only';
+    process.env.DISTRIBUTED_RATE_LIMIT_REST_URL = ['https:', '', 'example.test'].join('/');
+    process.env.DISTRIBUTED_RATE_LIMIT_REST_TOKEN = 'test-only';
     mocks.check.mockReset();
     mocks.getToken.mockReset();
   });
   afterEach(() => {
     vi.unstubAllEnvs();
     for (const [key, value] of Object.entries({
-      REDIS_RATE_LIMIT_ENABLED: saved.enabled,
+      DISTRIBUTED_RATE_LIMIT_ENABLED: saved.enabled,
       RATE_LIMIT_TRUSTED_PROXY: saved.trusted,
-      UPSTASH_REDIS_REST_URL: saved.url,
-      UPSTASH_REDIS_REST_TOKEN: saved.token,
+      DISTRIBUTED_RATE_LIMIT_REST_URL: saved.url,
+      DISTRIBUTED_RATE_LIMIT_REST_TOKEN: saved.token,
     })) {
       if (value === undefined) delete process.env[key];
       else process.env[key] = value;
@@ -51,7 +51,22 @@ describe('Redis middleware enforcement', () => {
     expect(mocks.check).toHaveBeenCalledWith(expect.objectContaining({ identity: '203.0.113.9', scope: 'auth', limit: 20 }));
   });
 
-  it('fails closed with 503 if Redis is unavailable', async () => {
+  it('applies the shared limiter to Next.js Server Action POSTs on page routes', async () => {
+    mocks.check.mockResolvedValueOnce({ allowed: false, retryAfter: 17, count: 121 });
+    const response = await middleware(request('/admin/inventory'));
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Retry-After')).toBe('17');
+    expect(mocks.check).toHaveBeenCalledWith(expect.objectContaining({ identity: '203.0.113.9', scope: 'mutation', limit: 120 }));
+    expect(mocks.getToken).not.toHaveBeenCalled();
+  });
+
+  it('does not rate-limit safe GET requests to page routes', async () => {
+    const response = await middleware(request('/admin/inventory', '203.0.113.9', undefined, 'GET'));
+    expect(mocks.check).not.toHaveBeenCalled();
+    expect(response.status).toBe(307);
+  });
+
+  it('fails closed with 503 if the configured provider is unavailable', async () => {
     mocks.check.mockRejectedValueOnce(new Error('redis down'));
     const response = await middleware(request());
     expect(response.status).toBe(503);
@@ -60,7 +75,7 @@ describe('Redis middleware enforcement', () => {
 
   it('fails closed in production when shared rate limiting is not enabled', async () => {
     vi.stubEnv('NODE_ENV', 'production');
-    process.env.REDIS_RATE_LIMIT_ENABLED = 'false';
+    process.env.DISTRIBUTED_RATE_LIMIT_ENABLED = 'false';
     const response = await middleware(request());
     expect(response.status).toBe(503);
     expect(response.headers.get('Retry-After')).toBe('5');
@@ -88,7 +103,7 @@ describe('Redis middleware enforcement', () => {
     expect(mocks.check).not.toHaveBeenCalled();
   });
 
-  it('does not use an attacker-supplied forwarded-for header as the Redis identity', async () => {
+  it('does not use an attacker-supplied forwarded-for header as the trusted client identity', async () => {
     mocks.check.mockResolvedValueOnce({ allowed: false, retryAfter: 2, count: 21 });
     const response = await middleware(request('/api/auth/signin', '203.0.113.9', '198.51.100.99'));
     expect(response.status).toBe(429);

@@ -2,7 +2,8 @@ import type { UnifiedReservationTransaction, UnifiedReservationTransactionRunner
 import { withTransactionRetry } from '../../../lib/prisma-errors';
 
 /** Prisma-compatible transaction boundary. The injected adapter MUST use only tx,
- * never the root client. Not connected to the production Orders route.
+ * never the root client. Wired to the single Orders reserve API route; production
+ * rollout still requires legacy identity reconciliation and staging approval.
  */
 export interface PrismaSerializableClient<TClient> {
   $transaction<T>(work: (client: TClient) => Promise<T>, options: { isolationLevel: 'Serializable' }): Promise<T>;

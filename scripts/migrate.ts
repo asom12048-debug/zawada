@@ -1,9 +1,10 @@
 import { Client } from "pg";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { resolveMigrationDatabaseUrl } from "./database-env.mjs";
 
-const connectionString = process.env.DATABASE_URL;
-if (!connectionString) throw new Error("DATABASE_URL is required");
+const connectionString = resolveMigrationDatabaseUrl();
+if (!connectionString) throw new Error("ZAWADA_MIGRATION_DATABASE_URL is required, or use a local _test/_demo database in CI/development.");
 
 const url = new URL(connectionString);
 const schema = url.searchParams.get("schema") ?? "public";

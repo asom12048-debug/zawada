@@ -7,7 +7,7 @@ vi.mock("next-auth/jwt", () => ({ getToken: mocks.getToken }));
 import middleware from "../src/middleware";
 
 beforeEach(() => {
-  vi.stubEnv("NEXTAUTH_SECRET", "test-only-secret");
+  vi.stubEnv("AUTH_SECRET", "test-only-secret");
   mocks.getToken.mockReset();
   mocks.fetch.mockReset();
   vi.stubGlobal("fetch", mocks.fetch);

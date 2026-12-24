@@ -9,7 +9,7 @@ import middleware from "../src/middleware";
 const check = (path: string, method = "GET") => middleware(new NextRequest(testRequest(path), { method, headers: { cookie: "next-auth.session-token=example" } }));
 
 beforeEach(() => {
-  vi.stubEnv("NEXTAUTH_SECRET", "test-only-secret");
+  vi.stubEnv("AUTH_SECRET", "test-only-secret");
   mocks.getToken.mockReset();
   mocks.fetch.mockReset();
   vi.stubGlobal("fetch", mocks.fetch);
