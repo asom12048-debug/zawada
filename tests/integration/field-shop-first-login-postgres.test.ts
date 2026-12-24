@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { compare, hash } from "bcryptjs";
 import { describe, expect, it } from "vitest";
 import { authorizeCredentials } from "@/auth";
+import { activateFieldShop } from "@/app/(auth)/activate-shop/actions";
 
 const describeDb = process.env.RUN_DB_TESTS === "true" ? describe : describe.skip;
 
@@ -103,4 +104,59 @@ describeDb("field-enrolled retailer first-login lifecycle", () => {
       await prisma.user.delete({ where: { id: agent.id } });
     }
   }, 20_000);
+
+  it("activates a field-enrolled shop once and clears the forced password rotation", async () => {
+    const { prisma } = await import("@/lib/prisma");
+    const agent = await prisma.user.create({
+      data: { email: `activation-agent-${randomUUID()}@example.test`, name: "Activation agent", role: "DRIVER", passwordHash: await hash(randomUUID(), 4) },
+    });
+    let retailerId: string | null = null;
+    let storeId: string | null = null;
+    const retailerEmail = `shop-${randomUUID()}@retailer.invalid`;
+    const temporary = randomBytes(24).toString("base64url");
+    const initialPassword = `Initial-${randomUUID()}-A9!`;
+    const chosenPassword = `Chosen-${randomUUID()}-A9!`;
+    const competingPassword = `Competing-${randomUUID()}-A9!`;
+    try {
+      await prisma.$executeRaw`INSERT INTO "ShopFieldAgent" ("userId", "grantedBy", "enabled") VALUES (${agent.id}, ${agent.id}, TRUE)`;
+      const retailer = await prisma.user.create({
+        data: {
+          email: retailerEmail, name: "Activation retailer", role: "RETAILER",
+          passwordHash: await hash(initialPassword, 4), passwordChangeRequired: true,
+          retailerStore: { create: { shopName: "Activation fixture", city: "Bethlehem", zone: "Test", address: "Test address" } },
+        },
+        include: { retailerStore: true },
+      });
+      retailerId = retailer.id;
+      storeId = retailer.retailerStore!.id;
+      await prisma.$executeRaw`INSERT INTO "ShopFieldEnrollment" ("storeId", "agentId", "photo", "mime", "activationDigest") VALUES (${storeId}, ${agent.id}, ${new Uint8Array([0xff, 0xd8, 0xff])}, 'image/jpeg', ${await hash(temporary, 4)})`;
+
+      const activations = await Promise.all([
+        activateFieldShop(retailerEmail, temporary, chosenPassword),
+        activateFieldShop(retailerEmail, temporary, competingPassword),
+      ]);
+      expect(activations.filter(Boolean)).toHaveLength(1);
+      const winningPassword = activations[0] ? chosenPassword : competingPassword;
+      const [state] = await prisma.$queryRaw<{ activatedAt: Date | null; activationDigest: string | null; passwordChangeRequired: boolean }[]>`
+        SELECT e."activatedAt", e."activationDigest", u."passwordChangeRequired"
+        FROM "ShopFieldEnrollment" e JOIN "RetailerStore" s ON s."id" = e."storeId"
+        JOIN "User" u ON u."id" = s."ownerId" WHERE e."storeId" = ${storeId}
+      `;
+      expect(state?.activatedAt).toBeInstanceOf(Date);
+      expect(state?.activationDigest).toBeNull();
+      expect(state?.passwordChangeRequired).toBe(false);
+      expect(await activateFieldShop(retailerEmail, temporary, `Another-${randomUUID()}-A9!`)).toBe(false);
+      expect(await authorizeCredentials({ email: retailerEmail, password: winningPassword })).toMatchObject({ id: retailer.id, role: "RETAILER" });
+      expect(await authorizeCredentials({ email: retailerEmail, password: initialPassword })).toBeNull();
+    } finally {
+      if (storeId) {
+        await prisma.$executeRaw`DELETE FROM "ShopFieldEnrollment" WHERE "storeId" = ${storeId}`;
+        await prisma.$executeRaw`DELETE FROM "RetailerStore" WHERE "id" = ${storeId}`;
+      }
+      await prisma.$executeRaw`DELETE FROM "ShopFieldAgent" WHERE "userId" = ${agent.id}`;
+      if (retailerId) await prisma.user.delete({ where: { id: retailerId } });
+      await prisma.user.delete({ where: { id: agent.id } });
+    }
+  }, 20_000);
+
 });
