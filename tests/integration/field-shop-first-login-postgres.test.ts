@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { compare, hash } from "bcryptjs";
 import { describe, expect, it } from "vitest";
 import type { CredentialsConfig } from "next-auth/providers/credentials";
@@ -11,7 +11,7 @@ describeDb("field-enrolled retailer first-login lifecycle", () => {
     const { prisma } = await import("@/lib/prisma");
     const agentEmail = `field-agent-${randomUUID()}@example.test`;
     const retailerEmail = `shop-${randomUUID()}@retailer.invalid`;
-    const temporary = randomUUID() + randomUUID();
+    const temporary = randomBytes(24).toString("base64url");
     const nextPassword = `Secure-${randomUUID()}-A9!`;
     const temporaryHash = await hash(temporary, 4);
     const agentHash = await hash(randomUUID(), 4);
