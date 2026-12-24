@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "npm run db:generate && next build",
-    "start": "next start",
+    "build": "npm run db:generate && next build && node scripts/prepare-standalone.mjs",
+    "start": "node .next/standalone/server.js",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "node scripts/typecheck-with-prisma-client.mjs",
     "local:setup": "node scripts/local-demo.mjs",
