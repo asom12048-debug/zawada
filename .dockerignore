@@ -1,0 +1,14 @@
+.git
+.github
+node_modules
+.next
+coverage
+test-results
+playwright-report
+playwright/.cache
+npm-cache-offline.tgz
+npm-cache-offline.sha256
+.env
+.env.*
+!.env.example
+src/generated/prisma
