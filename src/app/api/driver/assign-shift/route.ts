@@ -2,6 +2,7 @@ import { apiSuccess } from "@/lib/api-response";
 import { apiError, HttpError, requireRole } from "@/lib/authorize";
 import { D } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
+import { isPrismaCode, withTransactionRetry } from "@/lib/prisma-errors";
 import { z } from "zod";
 
 const id = z.string().cuid();
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
       throw new HttpError(415, "UNSUPPORTED_MEDIA_TYPE");
     }
     const input = schema.parse(await request.json());
-    const result = await prisma.$transaction(async tx => {
+    const result = await withTransactionRetry(() => prisma.$transaction(async tx => {
       const driver = await tx.user.findFirst({ where: { id: input.driverId, role: "DRIVER" }, select: { id: true } });
       if (!driver) throw new HttpError(400, "INVALID_DRIVER");
 
@@ -98,7 +99,7 @@ export async function POST(request: Request) {
       if (updated.count !== input.orderIds.length) throw new HttpError(409, "ORDER_ASSIGNMENT_CONFLICT");
 
       return { shift: activeShift, replayed: false as const };
-    }, { isolationLevel: "Serializable" });
+    }, { isolationLevel: "Serializable" }));
 
     return apiSuccess({
       shiftId: result.shift.id,
@@ -108,6 +109,7 @@ export async function POST(request: Request) {
       replayed: result.replayed,
     }, { request, status: result.replayed ? 200 : 201 });
   } catch (error) {
+    if (isPrismaCode(error, "P2034")) return apiError(new HttpError(409, "ORDER_ASSIGNMENT_CONFLICT_RETRY"), request);
     return apiError(error, request);
   }
 }
