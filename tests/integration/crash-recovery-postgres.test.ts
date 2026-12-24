@@ -25,7 +25,7 @@ const db = () => database!;
 const workerPath = fileURLToPath(new URL("./crash-recovery-worker.ts", import.meta.url));
 
 async function startInterruptedWorker(args: string[], expected: "prepared" | "committed") {
-  const child: ChildProcess = fork(workerPath, args, { execArgv: ["--import", "tsx"], stdio: ["ignore", "ignore", "inherit", "ipc"], env: process.env });
+  const child: ChildProcess = fork(workerPath, args, { execArgv: ["--import", "tsx"], stdio: ["ignore", "ignore", "inherit", "ipc"], env: { ...process.env, CRASH_WORKER_COMMIT: expected === "committed" ? "true" : "false" } });
   const message = await new Promise<{ type: string; message?: string }>((resolve, reject) => {
     child.once("message", value => resolve(value as { type: string; message?: string }));
     child.once("error", reject);
