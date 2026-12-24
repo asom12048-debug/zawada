@@ -1,0 +1,34 @@
+/* Readability and layout fixes shared by every workspace. */
+
+/* Tailwind preflight renders unclassed headings as body text. Class rules still override these. */
+.hasad-content h1 { font-size: 1.6rem; font-weight: 800; line-height: 1.35; }
+.hasad-content h2 { font-size: 1.25rem; font-weight: 800; line-height: 1.4; }
+.hasad-content h3 { font-size: 1.05rem; font-weight: 700; line-height: 1.45; }
+
+/* Label and value were rendered inline with no separation. */
+.metric { display: grid; gap: .35rem; align-content: start; padding: 1rem; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.metric-label { color: var(--muted); font-size: .85rem; }
+.metric-value { font-size: 1.6rem; line-height: 1.2; }
+
+/* Wide tables scroll inside their own box instead of widening the page. */
+.warehouse-page, .warehouse-grid { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 801px) { .warehouse-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.warehouse-page > *, .warehouse-grid > * { min-width: 0; }
+
+/* The primary action was dark text on a dark gradient. */
+.hasad-workspace .admin-hero .admin-hero-actions .btn-primary { background: #fff; color: #0d5139; }
+
+/* Sidebar search label was nearly invisible on the dark rail. */
+[data-ops-workspace] .hasad-rail .ops-nav-search label { color: #d7e8df; }
+
+/* Warehouse indicators sit side by side when there is room. */
+.warehouse-page > .grid-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .75rem; }
+
+/* A long table must scroll inside its shell, not widen the whole page. */
+.shop-ops { grid-template-columns: minmax(0, 1fr); }
+.shop-ops > * { min-width: 0; }
+
+/* Amounts on the order statement were breaking mid-number on phones. */
+.printable-order td:nth-child(n+2), .printable-order dd { white-space: nowrap; }
+.printable-order { overflow-x: auto; }
+@media (max-width: 480px) { .printable-order table { font-size: .85rem; } }
