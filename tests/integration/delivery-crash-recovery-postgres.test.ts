@@ -98,7 +98,7 @@ async function verifySingleDelivery(orderId: string, shiftId: string, key: strin
     expect(result.replayed).toBe(false);
     await verifySingleDelivery(order.id, shift.id, key, amount);
     const conflictingOrder = await db().order.create({ data: { retailerId: store.id, shiftId: shift.id, status: "LOADED_ON_VEHICLE", subtotalAmount: amount, totalDiscountSaved: 0, totalCashbackEarned: 0, redeemedCashback: 0, finalPayableCod: amount } });
-    await expect(confirmOrderDelivery({ orderId: conflictingOrder.id, actorId: driver.id, driverOnly: true, paymentMethod: "CASH", amount, idempotencyKey: key })).rejects.toMatchObject({ status: 409, code: "IDEMPOTENCY_KEY_CONFLICT" });
+    await expect(confirmOrderDelivery({ orderId: conflictingOrder.id, actorId: driver.id, driverOnly: true, paymentMethod: "CASH", amount, idempotencyKey: key })).rejects.toMatchObject({ status: 409, message: "IDEMPOTENCY_KEY_CONFLICT" });
   }, 30000);
 
   it("preserves committed delivery after worker death before response and replays same key exactly once", async () => {
