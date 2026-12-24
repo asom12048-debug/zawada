@@ -48,8 +48,14 @@ test("Hasad mobile: real login, storefront, catalog, cart, wallet and statement"
   await page.goto("/login?callbackUrl=%2Fretailer");
   await expect(page.getByRole("button", { name: "تسجيل الدخول", exact: true })).toBeVisible();
   await captureMobile(page, info, "01-login");
+  const productApiRequests: string[] = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === "/api/products") productApiRequests.push(request.url());
+  });
   await signInDemo(page, "retailer@jit.ps", "/retailer");
   await expect(page.locator(".hasad-hero")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(productApiRequests).toEqual([]);
   await captureMobile(page, info, "02-storefront");
 
   await page.goto("/retailer/catalog");
