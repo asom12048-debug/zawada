@@ -56,17 +56,35 @@ function validateDatabaseUrl(name, rawUrl, { runtime = false } = {}) {
       errors.push(`${name} must require TLS using sslmode=require, verify-ca, or verify-full`);
     }
     if (ciInsecureAllowed && !localHosts.has(url.hostname)) errors.push("ALLOW_INSECURE_DATABASE may only target local disposable PostgreSQL");
-    return url;
+    const database = decodeURIComponent(url.pathname.replace(/^\\//, ""));
+    const schema = url.searchParams.get("schema") ?? "public";
+    if (!database) errors.push(`${name} must specify a database name`);
+    if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(schema)) errors.push(`${name} has an invalid PostgreSQL schema identifier`);
+    return {
+      url,
+      target: {
+        host: url.hostname.toLowerCase(),
+        port: url.port || "5432",
+        database,
+        schema,
+      },
+    };
   } catch {
     errors.push(`${name} is not a valid URL`);
     return null;
   }
 }
 
-const runtimeUrl = validateDatabaseUrl("ZAWADA_DATABASE_URL", process.env.ZAWADA_DATABASE_URL, { runtime: true });
-const migrationUrl = validateDatabaseUrl("ZAWADA_MIGRATION_DATABASE_URL", process.env.ZAWADA_MIGRATION_DATABASE_URL);
-if (runtimeUrl && migrationUrl && runtimeUrl.username === migrationUrl.username) {
-  errors.push("ZAWADA_DATABASE_URL and ZAWADA_MIGRATION_DATABASE_URL must use different database roles");
+const runtime = validateDatabaseUrl("ZAWADA_DATABASE_URL", process.env.ZAWADA_DATABASE_URL, { runtime: true });
+const migration = validateDatabaseUrl("ZAWADA_MIGRATION_DATABASE_URL", process.env.ZAWADA_MIGRATION_DATABASE_URL);
+if (runtime && migration) {
+  if (runtime.url.username === migration.url.username) {
+    errors.push("ZAWADA_DATABASE_URL and ZAWADA_MIGRATION_DATABASE_URL must use different database roles");
+  }
+  const sameTarget = Object.keys(runtime.target).every((key) => runtime.target[key] === migration.target[key]);
+  if (!sameTarget) {
+    errors.push("ZAWADA_DATABASE_URL and ZAWADA_MIGRATION_DATABASE_URL must target the same host, port, database, and schema");
+  }
 }
 
 // Production middleware fails closed for authentication and API mutations unless
