@@ -19,11 +19,16 @@ enum OrderStatus {
   DELIVERED_PAID
   DELIVERED_CREDIT
   POSTPONED_CLOSED
+  CANCELLED
 }
 enum CashbackType {
   EARNED
   REDEEMED
   REFUNDED
+}
+enum StaffStatusAuditAction {
+  DISABLE
+  REACTIVATE
 }
 enum ShiftStatus {
   OPEN
@@ -52,9 +57,25 @@ model User {
   retailerStore RetailerStore?
   driverShifts DriverShift[]
   reviewedCashAlerts CashAlert[] @relation("CashAlertReviewer")
+  staffStatusActions StaffStatusAudit[] @relation("StaffStatusAuditActor")
+  staffStatusChanges StaffStatusAudit[] @relation("StaffStatusAuditTarget")
+  driverAssignmentVersion Int @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([role])
+}
+model StaffStatusAudit {
+  id String @id @default(cuid())
+  actorId String
+  actor User @relation("StaffStatusAuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+  targetUserId String
+  targetUser User @relation("StaffStatusAuditTarget", fields: [targetUserId], references: [id], onDelete: Restrict)
+  action StaffStatusAuditAction
+  previousDisabledAt DateTime?
+  resultingDisabledAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([actorId, createdAt])
+  @@index([targetUserId, createdAt])
 }
 model RetailerStore {
   id String @id @default(cuid())
