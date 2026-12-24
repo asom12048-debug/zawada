@@ -1,0 +1,102 @@
+import { randomUUID } from "node:crypto";
+import { compare, hash } from "bcryptjs";
+import { describe, expect, it } from "vitest";
+import type { CredentialsConfig } from "next-auth/providers/credentials";
+import { authOptions } from "@/auth";
+
+const describeDb = process.env.RUN_DB_TESTS === "true" ? describe : describe.skip;
+
+describeDb("field-enrolled retailer first-login lifecycle", () => {
+  it("accepts only the unexpired temporary secret, forces rotation, and consumes it once", async () => {
+    const { prisma } = await import("@/lib/prisma");
+    const agentEmail = `field-agent-${randomUUID()}@example.test`;
+    const retailerEmail = `shop-${randomUUID()}@retailer.invalid`;
+    const temporary = randomUUID() + randomUUID();
+    const nextPassword = `Secure-${randomUUID()}-A9!`;
+    const temporaryHash = await hash(temporary, 4);
+    const agentHash = await hash(randomUUID(), 4);
+    const agent = await prisma.user.create({
+      data: { email: agentEmail, name: "Field agent fixture", role: "DRIVER", passwordHash: agentHash },
+    });
+    let retailerId: string | null = null;
+    let storeId: string | null = null;
+    const provider = authOptions.providers.find(item => item.type === "credentials") as CredentialsConfig | undefined;
+    if (!provider?.authorize) throw new Error("Credentials provider is unavailable");
+    const authorize = (password: string) => provider.authorize!({ email: retailerEmail, password }, {} as never);
+    try {
+      await prisma.$executeRaw`INSERT INTO "ShopFieldAgent" ("userId", "grantedBy", "enabled") VALUES (${agent.id}, ${agent.id}, TRUE)`;
+      const retailer = await prisma.user.create({
+        data: {
+          email: retailerEmail, name: "Field retailer fixture", role: "RETAILER",
+          passwordHash: temporaryHash, passwordChangeRequired: true,
+          retailerStore: { create: { shopName: "Fixture shop", city: "Bethlehem", zone: "Test", address: "Test address" } },
+        },
+        include: { retailerStore: true },
+      });
+      retailerId = retailer.id;
+      storeId = retailer.retailerStore!.id;
+      await prisma.$executeRaw`INSERT INTO "ShopFieldEnrollment" ("storeId", "agentId", "photo", "mime", "activationDigest") VALUES (${storeId}, ${agent.id}, ${new Uint8Array([0xff, 0xd8, 0xff])}, 'image/jpeg', ${temporaryHash})`;
+
+      const firstLogin = await authorize(temporary);
+      expect(firstLogin).toMatchObject({ id: retailer.id, role: "RETAILER" });
+      expect(await authorize("wrong-temporary-secret")).toBeNull();
+
+      const nextHash = await hash(nextPassword, 4);
+      await prisma.user.update({
+        where: { id: retailer.id },
+        data: { passwordHash: nextHash, passwordChangeRequired: false },
+      });
+      const [consumed] = await prisma.$queryRaw<{ activatedAt: Date | null; activationDigest: string | null }[]>`
+        SELECT "activatedAt", "activationDigest" FROM "ShopFieldEnrollment" WHERE "storeId" = ${storeId}
+      `;
+      expect(consumed?.activatedAt).toBeInstanceOf(Date);
+      expect(consumed?.activationDigest).toBeNull();
+      expect(await authorize(temporary)).toBeNull();
+      expect(await authorize(nextPassword)).toMatchObject({ id: retailer.id, role: "RETAILER" });
+      expect(await compare(nextPassword, (await prisma.user.findUniqueOrThrow({ where: { id: retailer.id } })).passwordHash)).toBe(true);
+    } finally {
+      if (storeId) {
+        await prisma.$executeRaw`DELETE FROM "ShopFieldEnrollment" WHERE "storeId" = ${storeId}`;
+        await prisma.$executeRaw`DELETE FROM "RetailerStore" WHERE "id" = ${storeId}`;
+      }
+      await prisma.$executeRaw`DELETE FROM "ShopFieldAgent" WHERE "userId" = ${agent.id}`;
+      if (retailerId) await prisma.user.delete({ where: { id: retailerId } });
+      await prisma.user.delete({ where: { id: agent.id } });
+    }
+  }, 20_000);
+
+  it("rejects an expired temporary secret", async () => {
+    const { prisma } = await import("@/lib/prisma");
+    const agent = await prisma.user.create({
+      data: { email: `expired-agent-${randomUUID()}@example.test`, name: "Expired agent", role: "DRIVER", passwordHash: await hash(randomUUID(), 4) },
+    });
+    let retailerId: string | null = null;
+    let storeId: string | null = null;
+    const retailerEmail = `shop-${randomUUID()}@retailer.invalid`;
+    const temporary = randomUUID() + randomUUID();
+    const temporaryHash = await hash(temporary, 4);
+    const provider = authOptions.providers.find(item => item.type === "credentials") as CredentialsConfig | undefined;
+    if (!provider?.authorize) throw new Error("Credentials provider is unavailable");
+    try {
+      await prisma.$executeRaw`INSERT INTO "ShopFieldAgent" ("userId", "grantedBy", "enabled") VALUES (${agent.id}, ${agent.id}, TRUE)`;
+      const retailer = await prisma.user.create({
+        data: { email: retailerEmail, name: "Expired retailer", role: "RETAILER", passwordHash: temporaryHash, passwordChangeRequired: true,
+          retailerStore: { create: { shopName: "Expired shop", city: "Bethlehem", zone: "Test", address: "Test address" } } },
+        include: { retailerStore: true },
+      });
+      retailerId = retailer.id;
+      storeId = retailer.retailerStore!.id;
+      await prisma.$executeRaw`INSERT INTO "ShopFieldEnrollment" ("storeId", "agentId", "photo", "mime", "activationDigest", "activationExpires") VALUES (${storeId}, ${agent.id}, ${new Uint8Array([0xff, 0xd8, 0xff])}, 'image/jpeg', ${temporaryHash}, NOW() - INTERVAL '1 minute')`;
+      const result = await provider.authorize!({ email: retailerEmail, password: temporary }, {} as never);
+      expect(result).toBeNull();
+    } finally {
+      if (storeId) {
+        await prisma.$executeRaw`DELETE FROM "ShopFieldEnrollment" WHERE "storeId" = ${storeId}`;
+        await prisma.$executeRaw`DELETE FROM "RetailerStore" WHERE "id" = ${storeId}`;
+      }
+      await prisma.$executeRaw`DELETE FROM "ShopFieldAgent" WHERE "userId" = ${agent.id}`;
+      if (retailerId) await prisma.user.delete({ where: { id: retailerId } });
+      await prisma.user.delete({ where: { id: agent.id } });
+    }
+  }, 20_000);
+});
