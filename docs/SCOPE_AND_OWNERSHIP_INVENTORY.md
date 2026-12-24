@@ -2,7 +2,7 @@
 
 ## Release decision
 
-**NO-GO remains in force.** This inventory documents repository-visible scope at commit `d6364bb9377402bdb03884b222afd8814eff5a32`. It does not prove that staging or production controls are deployed.
+**NO-GO remains in force.** This inventory documents repository-visible scope at commit `1b6b4c588236af345e7feadf25db3ef079110cb9`. It does not prove that staging or production controls are deployed.
 
 ## Authentication flows
 
@@ -65,7 +65,7 @@ Each transition requires server-side role checks, validation, idempotency where 
 | --- | --- | --- | --- | --- | --- |
 | Local development | Developer-only execution with non-production data | Unassigned | Unassigned | Unassigned | Repository procedures exist |
 | CI | Automated checks with ephemeral PostgreSQL and test-only values | Repository maintainer | Unassigned | Not applicable | Repository workflow exists |
-| Staging | Production-like validation using an immutable image digest | **Unassigned blocker** | **Unassigned blocker** | **Unassigned blocker** | External evidence required |
+| Staging | Native Node.js/systemd validation using the verified release artifact checksum | **Unassigned blocker** | **Unassigned blocker** | **Unassigned blocker** | External evidence required |
 | Production | Customer workload after a recorded GO decision | **Unassigned blocker** | **Unassigned blocker** | **Unassigned blocker** | NO-GO |
 
 Named owners must be recorded before issue #27 can close. Do not insert private contact details into this file; use accountable GitHub handles, team names, or approved organizational role names.
