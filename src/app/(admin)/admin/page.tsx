@@ -2,10 +2,11 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import Link from "next/link";
 import { nis } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
+import { loadAdminOrderMetrics } from "@/lib/admin-order-metrics";
 
 export default async function AdminDashboard() {
   const [orders, openShifts, alerts, products, pendingOrders] = await Promise.all([
-    prisma.order.aggregate({ where: { status: { not: "POSTPONED_CLOSED" } }, _sum: { finalPayableCod: true }, _count: true }),
+    loadAdminOrderMetrics(),
     prisma.driverShift.aggregate({ where: { status: "OPEN" }, _count: true, _sum: { currentCashInHand: true, totalCollectedCash: true } }),
     prisma.cashAlert.count({ where: { isResolved: false } }),
     prisma.product.count({ where: { isActive: true } }),
