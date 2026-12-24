@@ -37,7 +37,7 @@ export async function incrementStockBalance(
     throw new RangeError("STOCK_BALANCE_INCREMENT_MUST_BE_POSITIVE_INT32");
   }
 
-  const rows = await transaction.$queryRaw<StockBalanceRow[]>\`
+  const rows = await transaction.$queryRaw<StockBalanceRow[]>`
     INSERT INTO "StockBalance" (
       "id", "warehouseId", "locationId", "productId", "lotId",
       "bucket", "quantity", "updatedAt"
@@ -58,7 +58,7 @@ export async function incrementStockBalance(
     RETURNING
       "id", "warehouseId", "locationId", "productId", "lotId",
       "bucket", "quantity", "version", "updatedAt"
-  \`;
+  `;
 
   const balance = rows[0];
   if (!balance) throw new Error("STOCK_BALANCE_IDENTITY_CONFLICT");
