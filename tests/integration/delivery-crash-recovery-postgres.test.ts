@@ -86,7 +86,7 @@ async function verifySingleDelivery(orderId: string, shiftId: string, key: strin
 
   it("rolls back order, shift cash and ledger together before COMMIT, then real delivery retry commits once", async () => {
     const amount = 125.5;
-    const { driver, shift, order } = await fixture(amount);
+    const { driver, shift, order, store } = await fixture(amount);
     const key = randomUUID();
     await interruptDeliveryWorker([order.id, driver.id, String(amount), key], false);
     await waitForRollback(order.id, key);
