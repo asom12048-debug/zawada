@@ -1,6 +1,6 @@
 # حزمة أدلة جاهزية الإطلاق
 
-> **قرار المراجعة الحالي: NO-GO للإنتاج.** نجاح CI لا يثبت جاهزية البنية التشغيلية. عند مراجعة `main` في `d1a6e85`، كان الفرع غير محمي، ولم تُرفق أدلة تشغيل فعلية لبيئة Staging عبر مسار Node.js/systemd الأصلي، كما أن ترحيل NULL-lot ما زال محظوراً حتى إكمال preflight والنسخ والاستعادة وموافقة مالك البيانات. يعتمد المشروع تشغيل Node.js/PostgreSQL الأصلي دون Docker وفق `docs/deployment/NO_CONTAINER_MIGRATION.md`. التسليم الجزئي غير مدعوم، وإصلاح تسجيل الدخول الأول للمتاجر دُمج في PR #184، لكن يلزم اختبار رحلة onboarding على staging قبل الإنتاج. لا تغيّر القرار إلى GO قبل إرفاق أدلة فعلية وموافقات في الأقسام أدناه.
+> **قرار المراجعة الحالي: NO-GO للإنتاج.** نجاح CI لا يثبت جاهزية البنية التشغيلية. عند مراجعة `main` في `1b6b4c5`، كان الفرع غير محمي، ولم تُرفق أدلة تشغيل فعلية لبيئة Staging عبر مسار Node.js/systemd الأصلي، كما أن ترحيل NULL-lot ما زال محظوراً حتى إكمال preflight والنسخ والاستعادة وموافقة مالك البيانات. يعتمد المشروع تشغيل Node.js/PostgreSQL الأصلي دون Docker وفق `docs/deployment/NO_CONTAINER_MIGRATION.md`. التسليم الجزئي غير مدعوم، وإصلاح تسجيل الدخول الأول للمتاجر دُمج في PR #184، لكن يلزم اختبار رحلة onboarding على staging قبل الإنتاج. لا تغيّر القرار إلى GO قبل إرفاق أدلة فعلية وموافقات في الأقسام أدناه.
 
 
 هذه الوثيقة هي سجل التنفيذ الرسمي لبوابة الإطلاق. لا توضع فيها أسرار أو بيانات شخصية أو سلاسل اتصال. أرفق روابط الإعدادات، تشغيلات CI، السجلات المنقحة، لقطات الشاشة، وسجلات التمارين فقط.
@@ -8,7 +8,7 @@
 ## تعريف الإصدار
 
 - Git commit:
-- Container image digest:
+- Release artifact checksum:
 - Staging URL:
 - Production URL:
 - Release owner:
@@ -44,7 +44,7 @@
 
 ## 4. Staging
 
-- [ ] نشر نفس image digest المرشح للإنتاج دون إعادة بناء.
+- [ ] نشر نفس release artifact المطابق لـGit commit المرشح دون إعادة بناء.
 - [ ] `/api/health?mode=live` يعيد 200.
 - [ ] `/api/health` يعيد 200 مع اتصال قاعدة البيانات.
 - [ ] نجحت رحلات ADMIN وACCOUNTANT وDRIVER وRETAILER الحرجة.
@@ -79,7 +79,7 @@
 
 ## 8. التراجع
 
-- [ ] تم تنفيذ rollback rehearsal باستخدام image digest سابق.
+- [ ] تم تنفيذ rollback rehearsal باستخدام release artifact سابق.
 - [ ] لم يتم عكس migrations التاريخية تلقائيا.
 - [ ] forward-fix أو restore procedure موثق ومعتمد.
 - [ ] تم حفظ السجلات ومخرجات migrations أثناء التمرين.
@@ -115,7 +115,7 @@
 
 - Release timestamp:
 - Commit:
-- Image digest:
+- Release artifact checksum:
 - Migration result:
 - Readiness result:
 - Smoke test result:
