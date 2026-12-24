@@ -13,11 +13,12 @@ async function attachScreenshot(page:Page,testInfo:TestInfo,name:string){
 
 test.describe("visual regression matrix",()=>{
  test.skip(process.env.VISUAL_REGRESSION!=="1","Visual regression runs only in its dedicated workflow");
- test("catalog layout, Arabic font and responsive integrity",async({page},testInfo)=>{await mockCatalog(page);await page.goto("/catalog-e2e");await expect(page.getByText(product.name,{exact:true})).toBeVisible();await page.evaluate(()=>document.fonts.ready);const root=page.locator("body");await expect(root).toHaveCSS("direction","rtl");const family=await root.evaluate(element=>getComputedStyle(element).fontFamily);expect(family.toLowerCase()).toContain("plex");await assertNoPageOverflow(page);await attachScreenshot(page,testInfo,"catalog");});
+ test("catalog layout, Arabic font and responsive integrity",async({page},testInfo)=>{await mockCatalog(page);await page.goto("/catalog-e2e");await expect(page.getByRole("heading",{level:1,name:"جهّز طلبك"})).toBeVisible();await expect(page.getByText(product.name,{exact:true})).toBeVisible();await page.evaluate(()=>document.fonts.ready);const root=page.locator("body");await expect(root).toHaveCSS("direction","rtl");const family=await root.evaluate(element=>getComputedStyle(element).fontFamily);expect(family.toLowerCase()).toContain("plex");await assertNoPageOverflow(page);await attachScreenshot(page,testInfo,"catalog");});
  test("shared shell, navigation and wide table containment",async({page},testInfo)=>{await page.goto("/shell-e2e");await expect(page.getByText("جلسة نشطة",{exact:true})).toBeVisible();await assertNoPageOverflow(page);const table=page.getByTestId("wide-table-region");await expect(table).toBeVisible();const dimensions=await table.evaluate(element=>({clientWidth:element.clientWidth,scrollWidth:element.scrollWidth,overflowX:getComputedStyle(element).overflowX}));expect(dimensions.overflowX).toBe("auto");if(testInfo.project.use.viewport&&testInfo.project.use.viewport.width<=780)expect(dimensions.scrollWidth).toBeGreaterThan(dimensions.clientWidth);await attachScreenshot(page,testInfo,"shell");});
  test("retailer shell and storefront layout",async({page},testInfo)=>{
   await mockCatalog(page);
   await page.goto("/catalog-e2e");
+  await expect(page.getByRole("heading",{level:1,name:"جهّز طلبك"})).toBeVisible();
   const mobileWidth=(page.viewportSize()?.width??1280)<=780;
   if(mobileWidth){
    await expect(page.getByRole("navigation",{name:"التنقل السريع"})).toBeVisible();
@@ -32,7 +33,7 @@ test.describe("visual regression matrix",()=>{
  for(const kind of ["admin","accounting","field"] as const){
   test(`${kind} workspace shell and navigation`,async({page},testInfo)=>{
    await page.goto(`/shell-e2e/operations?kind=${kind}`);
-   await expect(page.getByRole("heading",{name:"واجهة اختبار الجوال"})).toBeVisible();
+   await expect(page.getByRole("heading",{level:1,name:"واجهة اختبار الجوال"})).toBeVisible();
    const mobile=(page.viewportSize()?.width??1280)<=780;
    if(mobile){
     const menuToggle = kind === "admin"
