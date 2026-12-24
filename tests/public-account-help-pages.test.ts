@@ -8,7 +8,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: new Proxy({}, { get: () => { throw new 
 const origin = ["http:", "", "localhost"].join("/");
 
 describe("signed-out account help pages", () => {
-  it.each(["/register", "/forgot-password", "/reset-password"])("serves %s without a session", async path => {
+  it.each(["/register", "/forgot-password", "/reset-password", "/activate-shop"])("serves %s without a session", async path => {
     vi.stubEnv("AUTH_SECRET", "help-test-secret-0123456789abcdef");
     const response = await middleware(new NextRequest(`${origin}${path}`));
     expect(response.headers.get("location")).toBeNull();
