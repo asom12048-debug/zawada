@@ -1,6 +1,7 @@
 import { createOrderRequestSchema } from "@/contracts/api";
 import { apiSuccess } from "@/lib/api-response";
 import { apiError, HttpError, requireRole } from "@/lib/authorize";
+import { isPrismaCode } from "@/lib/prisma-errors";
 import { createOrderService } from "@/modules/orders/application/order-service";
 import { OrderCreationPolicyError } from "@/modules/orders/application/order-creation-policy";
 import { OrderUseCaseError } from "@/modules/orders/application/order-errors";
@@ -12,6 +13,7 @@ import { serializeOrder } from "@/modules/orders/presentation/order-response";
 const orders = createOrderService(prismaOrderRepository, prismaOrderTransactionRunner, orderPricingArithmetic);
 
 function mapOrderError(error: unknown): unknown {
+  if (isPrismaCode(error, "P2034")) return new HttpError(409, "ORDER_CONFLICT_RETRY");
   if (error instanceof OrderCreationPolicyError) {
     const status = error.code === "DUPLICATE_PRODUCT" ? 400 : error.code === "IDEMPOTENCY_KEY_CONFLICT" ? 409 : 429;
     return new HttpError(status, error.code);

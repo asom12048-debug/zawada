@@ -14,6 +14,8 @@ describe("orders application errors", () => {
   it("maps use-case errors at the HTTP adapter", () => {
     expect(route).toContain("mapOrderError(error)");
     expect(route).toContain("OrderCreationPolicyError");
+    expect(route).toContain('isPrismaCode(error, "P2034")');
+    expect(route).toContain("ORDER_CONFLICT_RETRY");
   });
   it("uses typed framework-independent errors", () => {
     const error = new OrderUseCaseError("INVALID_PRODUCT");

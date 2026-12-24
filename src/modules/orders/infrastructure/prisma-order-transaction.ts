@@ -1,13 +1,14 @@
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { unlockedReward } from "@/lib/reward-unlock";
+import { withTransactionRetry } from "@/lib/prisma-errors";
 import type { NewOrderRecord, OrderTransaction, OrderTransactionRunner } from "../application/order-transaction-port";
 import { orderSelect, type SafeOrder } from "./order-record";
 
 /** Adapter uses the transaction client exclusively; it never commits partial work. */
 export const prismaOrderTransactionRunner: OrderTransactionRunner<SafeOrder> = {
   async withTransaction<TResult>(work: (transaction: OrderTransaction<SafeOrder>) => Promise<TResult>): Promise<TResult> {
-    return prisma.$transaction(async tx => {
+    return withTransactionRetry(() => prisma.$transaction(async tx => {
       const scoped: OrderTransaction<SafeOrder> = {
         async findStoreByOwner(ownerId) {
           const store = await tx.retailerStore.findUnique({ where: { ownerId } });
@@ -48,6 +49,6 @@ export const prismaOrderTransactionRunner: OrderTransactionRunner<SafeOrder> = {
         },
       };
       return work(scoped);
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
   },
 };
