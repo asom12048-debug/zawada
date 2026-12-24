@@ -1,0 +1,52 @@
+name: Accountant new orders PostgreSQL
+on:
+  pull_request:
+    paths:
+      - "src/lib/accountant-new-orders.ts"
+      - "src/lib/accounting-report.ts"
+      - "src/app/accounting/new-orders/**"
+      - "tests/integration/accountant-new-orders-postgres.test.ts"
+      - "prisma/**"
+      - ".github/workflows/accountant-new-orders-postgres.yml"
+  push:
+    branches: [main]
+    paths:
+      - "src/lib/accountant-new-orders.ts"
+      - "src/lib/accounting-report.ts"
+      - "src/app/accounting/new-orders/**"
+      - "tests/integration/accountant-new-orders-postgres.test.ts"
+      - "prisma/**"
+      - ".github/workflows/accountant-new-orders-postgres.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  accountant-new-orders:
+    name: Accountant new orders and delivered-sales separation / PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/zawada_accountant_orders_test?schema=public
+      RUN_DB_TESTS: "true"
+      AUTH_SECRET: ci-only-not-for-production
+      AUTH_TRUST_HOST: "true"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start isolated native PostgreSQL
+        run: bash scripts/ci-start-postgres.sh zawada_accountant_orders_test
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run db:schema:merge
+      - run: npm run db:generate
+      - run: npm run db:deploy
+      - name: Run accountant new-orders PostgreSQL tests (must not skip)
+        run: |
+          test "$RUN_DB_TESTS" = true
+          npx vitest run tests/integration/accountant-new-orders-postgres.test.ts --reporter=verbose
+      - name: PostgreSQL logs on failure
+        if: failure()
+        run: sudo journalctl -u postgresql --no-pager -n 100 || true
