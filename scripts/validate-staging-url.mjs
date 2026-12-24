@@ -1,3 +1,6 @@
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
 export function validateStagingUrl(value) {
   let url;
   try {
@@ -19,7 +22,7 @@ export function validateStagingUrl(value) {
   return url.origin;
 }
 
-if (process.argv[1] && new URL(`file://${process.argv[1]}`).href === import.meta.url) {
+if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   try {
     process.stdout.write(`${validateStagingUrl(process.argv[2] ?? "")}\n`);
   } catch (error) {
