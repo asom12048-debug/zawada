@@ -1,15 +1,22 @@
-# Orders parity and merge dependency review
+# Orders reservation parity and cutover review
 
-## Current route and new seam
-The legacy Orders reserve route already plans FEFO allocations, creates fulfillment, updates stock buckets, inserts allocations and paired movement audit records within one Prisma Serializable transaction. The new `reserveOrderUnified` service remains disconnected. `createPrismaUnifiedTransactionRunner` supplies a scoped Serializable transaction boundary, but a complete `UnifiedReservationTransaction` implementation and PostgreSQL parity suite are still required. Do not claim Orders parity based on runner unit tests.
+**Current code state:** The Orders reserve API route now uses the unified reservation application service and the persisted Prisma idempotency adapter through one Serializable transaction. The previous route-local reservation writer and feature-flag fallback are removed. PICK, LOAD, and delivery remain separate lifecycle operations.
 
-## Parity acceptance matrix
-- Same HTTP auth, validation, response and error semantics as the legacy route.
-- Same blocked/expired-lot filtering and FEFO multi-location planning.
-- Identical balance, allocation and movement snapshots for equivalent fresh PostgreSQL fixtures.
-- Replay with identical identity writes nothing; changed payload conflicts.
-- Full rollback on injected failure after each write and bounded P2034 retries.
-- Existing PICK/LOAD transitions and reconciliation remain unchanged.
+## Verified in repository
 
-## Dependency order verified from PR metadata
-PR #105 is a draft based on `refactor/orders-layer-boundaries` and depends on #104/#97. PR #106 is a draft based on #105. PR #107 is a draft based on #106. Merge or reconcile prerequisite branches first, rebase and rerun all checks on final heads, then obtain review before any PR #107 merge. No automatic merge is performed here.
+- POST /api/admin/warehouse/orders/[orderId]/reserve calls reserveViaUnifiedOrdersRoute.
+- reserveOrderUnified validates immutable order-line identity, allocation totals, warehouse ownership, lot eligibility, and planned stock before writes.
+- The Prisma adapter claims a durable ReservationIdempotency row and writes fulfillment, stock balances, allocations, paired movements, and completion identity in the same transaction.
+- Replays compare key, order, warehouse, actor, and the fingerprint of the order-line snapshot. Existing fulfillments without a trusted identity fail closed.
+- The transaction runner applies bounded retries for serialization conflicts.
+
+## Remaining acceptance gates
+
+1. **Legacy reconciliation:** the migration intentionally does not backfill historical fulfillments. Run the read-only audit against a restored, production-like staging copy. Reconcile legacy rows without fabricating idempotency keys.
+2. **PostgreSQL parity:** run the opt-in identity integration test and legacy audit against a dedicated restored test database, not an empty schema only.
+3. **Concurrent route tests:** verify simultaneous identical requests, same key across different orders, changed actor/warehouse/items, failure injection between every write, and retry behavior through the HTTP route.
+4. **Lifecycle parity:** verify PICK, LOAD, delivery, shift settlement, stock ledger and financial snapshots after reservation cutover.
+5. **API compatibility:** confirm status codes and response shape for invalid state, inactive warehouse, missing order, insufficient stock, replay and identity conflicts.
+6. **Release safety:** backup/restore rehearsal, staging HTTP/browser acceptance, owner approval, and a reviewed rollback procedure are mandatory before production.
+
+**Decision:** code path consolidated; production rollout remains **NO-GO** until all gates above have evidence. Do not run old and new reservation writers concurrently against one database.
