@@ -25,7 +25,7 @@ export async function loadShopDemand(params: ShopDashboardParams, mode: "page" |
     SELECT s."id", s."shopName" AS name, u."name" AS category, COUNT(o."id") AS orders,
      COALESCE(SUM(o."finalPayableCod") FILTER (WHERE o."status" IN ('DELIVERED_PAID', 'DELIVERED_CREDIT')), 0.00)::text AS "totalSales"
     FROM "ShopFieldEnrollment" e JOIN "RetailerStore" s ON s."id" = e."storeId" JOIN "User" u ON u."id" = e."agentId"
-    LEFT JOIN "Order" o ON o."retailerId" = s."id" AND o."status" <> 'POSTPONED_CLOSED'
+    LEFT JOIN "Order" o ON o."retailerId" = s."id" AND o."status" NOT IN ('POSTPONED_CLOSED', 'CANCELLED')
     WHERE (${filters.agent} = '' OR e."agentId" = ${filters.agent}) AND strpos(lower(s."shopName"), lower(${filters.q})) > 0
     GROUP BY s."id", u."name"
    ) SELECT * FROM demand ORDER BY CASE WHEN ${filters.least} THEN orders ELSE -orders END, name, "id"

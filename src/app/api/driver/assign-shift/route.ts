@@ -3,6 +3,7 @@ import { apiError, HttpError, requireRole } from "@/lib/authorize";
 import { D } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { isPrismaCode, withTransactionRetry } from "@/lib/prisma-errors";
+import { lockEnabledDriver, recordDriverAssignment } from "@/lib/driver-assignment-lock";
 import { z } from "zod";
 
 const id = z.string().cuid();
@@ -19,8 +20,8 @@ export async function POST(request: Request) {
     }
     const input = schema.parse(await request.json());
     const result = await withTransactionRetry(() => prisma.$transaction(async tx => {
-      const driver = await tx.user.findFirst({ where: { id: input.driverId, role: "DRIVER", disabledAt: null }, select: { id: true } });
-      if (!driver) throw new HttpError(400, "INVALID_DRIVER");
+      if (!await lockEnabledDriver(tx, input.driverId)) throw new HttpError(400, "INVALID_DRIVER");
+      const driver = { id: input.driverId };
 
       // A previous assignment may have committed while its HTTP response was lost.
       // Recognize the exact already-assigned order set without incrementing the shift twice.
@@ -76,6 +77,7 @@ export async function POST(request: Request) {
         }
       }
 
+      await recordDriverAssignment(tx, driver.id);
       const loaded = orders.reduce((sum, order) => sum.add(order.finalPayableCod), D(0));
       const openShift = await tx.driverShift.findFirst({
         where: { driverId: driver.id, status: "OPEN" },
