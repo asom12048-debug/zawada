@@ -69,7 +69,7 @@ function allowedRole(path: string, role: Role) {
   ];
   if (
     matchesPath(path, accountantAdminPaths)
-    || /^\\/api\\/admin\\/warehouse\\/orders\\/[^/]+\\/(?:reserve|pick)$/.test(path)
+    || /^\/api\/admin\/warehouse\/orders\/[^/]+\/(?:reserve|pick)$/.test(path)
   ) return role === "ADMIN" || role === "ACCOUNTANT";
   if (matchesPath(path, ["/admin", "/api/admin"])) return role === "ADMIN";
   if (matchesPath(path, ["/accounting", "/api/accountant"])) return role === "ACCOUNTANT" || role === "ADMIN";
