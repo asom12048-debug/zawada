@@ -5,6 +5,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { normalizeRetailerPhone } from "@/lib/retailer-phone";
 import { credentialVersion, matchesCredentialVersion } from "@/lib/auth-credential-version";
+import { sessionEpoch } from "@/lib/session-epoch";
 
 const DUMMY_PASSWORD_HASH = "$2a$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW";
 const email = z.string().email();
@@ -33,7 +34,7 @@ export async function authorizeCredentials(raw: unknown) {
       }
       const passwordMatches = await compare(parsed.data.password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
       if (!user || !eligible || !passwordMatches || user.disabledAt) return null;
-      return { id: user.id, name: user.name, email: phone || alias ? undefined : user.email, role: user.role, credentialVersion: credentialVersion(user.passwordHash) };
+      return { id: user.id, name: user.name, email: phone || alias ? undefined : user.email, role: user.role, credentialVersion: credentialVersion(user.passwordHash, undefined, await sessionEpoch(prisma, user.id, user.role)) };
 }
 
 export const authOptions: NextAuthOptions = {
@@ -58,7 +59,7 @@ export const authOptions: NextAuthOptions = {
       }
       if (typeof token.id !== "string" || typeof token.credentialVersion !== "string") return invalidate();
       const account = await prisma.user.findUnique({ where: { id: token.id }, select: { passwordHash: true, role: true, disabledAt: true } });
-      if (!account || account.disabledAt || !matchesCredentialVersion(token.credentialVersion, account.passwordHash)) return invalidate();
+      if (!account || account.disabledAt || !matchesCredentialVersion(token.credentialVersion, account.passwordHash, undefined, await sessionEpoch(prisma, token.id, account.role))) return invalidate();
       token.role = account.role;
       return token;
     },

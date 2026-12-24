@@ -1,0 +1,54 @@
+name: Staff session revocation PostgreSQL
+on:
+  pull_request:
+    paths:
+      - "src/auth.ts"
+      - "src/app/api/internal/session-state/route.ts"
+      - "src/lib/auth-credential-version.ts"
+      - "src/lib/session-epoch.ts"
+      - "tests/integration/staff-session-revival-postgres.test.ts"
+      - "prisma/**"
+      - ".github/workflows/staff-session-revocation-postgres.yml"
+  push:
+    branches: [main]
+    paths:
+      - "src/auth.ts"
+      - "src/app/api/internal/session-state/route.ts"
+      - "src/lib/auth-credential-version.ts"
+      - "src/lib/session-epoch.ts"
+      - "tests/integration/staff-session-revival-postgres.test.ts"
+      - "prisma/**"
+      - ".github/workflows/staff-session-revocation-postgres.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  staff-session-revocation:
+    name: Staff disable/re-enable session revocation / PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/zawada_staff_session_revocation_test?schema=public
+      RUN_DB_TESTS: "true"
+      AUTH_SECRET: ci-only-not-for-production
+      AUTH_TRUST_HOST: "true"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start isolated native PostgreSQL
+        run: bash scripts/ci-start-postgres.sh zawada_staff_session_revocation_test
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run db:schema:merge
+      - run: npm run db:generate
+      - run: npm run db:deploy
+      - name: Run staff session revocation PostgreSQL regression (must not skip)
+        run: |
+          test "$RUN_DB_TESTS" = true
+          npx vitest run tests/integration/staff-session-revival-postgres.test.ts --reporter=verbose
+      - name: PostgreSQL logs on failure
+        if: failure()
+        run: sudo journalctl -u postgresql --no-pager -n 100 || true
