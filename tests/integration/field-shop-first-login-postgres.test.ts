@@ -37,6 +37,14 @@ describeDb("field-enrolled retailer first-login lifecycle", () => {
       storeId = retailer.retailerStore!.id;
       await prisma.$executeRaw`INSERT INTO "ShopFieldEnrollment" ("storeId", "agentId", "photo", "mime", "activationDigest") VALUES (${storeId}, ${agent.id}, ${new Uint8Array([0xff, 0xd8, 0xff])}, 'image/jpeg', ${temporaryHash})`;
 
+      expect(retailerEmail).toMatch(/^shop-[a-f0-9-]{36}@retailer\\.invalid$/);
+      const [eligibility] = await prisma.$queryRaw<{ id: string; passwordHash: string; passwordChangeRequired: boolean; activatedAt: Date | null; activationDigest: string | null; activationExpires: Date }[]>`SELECT u.\"id\", u.\"passwordHash\", u.\"passwordChangeRequired\", e.\"activatedAt\", e.\"activationDigest\", e.\"activationExpires\" FROM \"User\" u JOIN \"RetailerStore\" s ON s.\"ownerId\" = u.\"id\" JOIN \"ShopFieldEnrollment\" e ON e.\"storeId\" = s.\"id\" WHERE u.\"email\" = ${retailerEmail} AND u.\"role\" = 'RETAILER' AND (e.\"activatedAt\" IS NOT NULL OR (u.\"passwordChangeRequired\" = TRUE AND e.\"activatedAt\" IS NULL AND e.\"activationDigest\" IS NOT NULL AND e.\"activationExpires\" > NOW()))`;
+      expect(eligibility?.id).toBe(retailer.id);
+      expect(eligibility?.passwordChangeRequired).toBe(true);
+      expect(eligibility?.activationDigest).toBe(temporaryHash);
+      expect(eligibility?.activationExpires.getTime()).toBeGreaterThan(Date.now());
+      expect(await compare(temporary, eligibility.passwordHash)).toBe(true);
+
       const firstLogin = await authorize(temporary);
       expect(firstLogin).toMatchObject({ id: retailer.id, role: "RETAILER" });
       expect(await authorize("wrong-temporary-secret")).toBeNull();
