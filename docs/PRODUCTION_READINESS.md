@@ -25,19 +25,19 @@ This runbook separates controls enforced by the repository from controls that mu
 
 ## Deployment sequence
 
-1. Select the immutable application image digest and matching Git commit.
+1. Select the immutable native application release artifact checksum and matching Git commit.
 2. Confirm all required checks passed on that commit.
 3. Run the deployment job with secret-manager injected values.
 4. Execute `bash scripts/deploy-production.sh` from the release artifact.
-5. Deploy the application image without rebuilding it.
+5. Promote the exact verified native application release artifact without rebuilding it.
 6. Wait for `/api/health` to return HTTP 200 before routing traffic.
 7. Run smoke checks for login, authorization boundaries, order creation idempotency, and a non-destructive reporting query.
-8. Record release commit, image digest, migration output, operator, and timestamps.
+8. Record release commit, artifact checksum, migration output, operator, and timestamps.
 
 ## Rollback
 
 - Stop traffic promotion if readiness fails.
-- Roll back the application image to the previous immutable digest when migrations are backward compatible.
+- Roll back the native application release directory to the previous verified artifact when migrations are backward compatible.
 - Do not automatically reverse database migrations. Use a reviewed forward-fix migration or a separately approved restore procedure.
 - Preserve logs and migration output for incident review.
 
