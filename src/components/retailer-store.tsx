@@ -21,34 +21,46 @@ function apiData<T>(body: unknown): T { if(body&&typeof body==="object"&&"ok" in
 function apiMessage(body: unknown,fallback:string){if(body&&typeof body==="object"&&"error" in body){const error=(body as {error?:unknown}).error;if(typeof error==="string")return error;if(error&&typeof error==="object"&&"message" in error&&typeof (error as {message?:unknown}).message==="string")return (error as {message:string}).message}return fallback}
 async function fetchApiData<T>(url:string,fallback:string):Promise<T>{const response=await fetch(url);const body=await response.json();if(!response.ok)throw new Error(apiMessage(body,fallback));return apiData<T>(body)}
 
-export function RetailerStore({ productImages = EMPTY_PRODUCT_IMAGES, scope }: { productImages?: Record<string, string>; scope: string }){
+export function RetailerStore({ productImages = EMPTY_PRODUCT_IMAGES, initialProducts, scope }: { productImages?: Record<string, string>; initialProducts?: Product[]; scope: string }){
   const cartKey = retailerCartStorageKey(scope);
   const reorderResultKey = retailerReorderResultStorageKey(scope);
   const checkoutAttemptKey = retailerCheckoutAttemptStorageKey(scope);
   const checkoutAttempt = useRef<{ signature: string; key: string } | null>(null);
-  const [products,setProducts]=useState<Product[]>([]); const [insights,setInsights]=useState<Insights|null>(null);
+  const [products,setProducts]=useState<Product[]>(()=> (initialProducts ?? []).map(product=>({...product,imageUrl:product.imageUrl||productImages[product.id]||null}))); const [insights,setInsights]=useState<Insights|null>(null);
   const [cart,setCart]=useState<Record<string,number>>({}); const [cartReadyFor,setCartReadyFor]=useState<string|null>(null); const [redeem,setRedeem]=useState(false);
-  const [busy,setBusy]=useState(false); const [loading,setLoading]=useState(true); const [loadError,setLoadError]=useState(false);
+  const [busy,setBusy]=useState(false); const [loading,setLoading]=useState(initialProducts===undefined); const [loadError,setLoadError]=useState(false);
   const [query,setQuery]=useState(""); const [category,setCategory]=useState("الكل"); const [sort,setSort]=useState<SortKey>("recommended"); const [cartOpen,setCartOpen]=useState(false);
   const [reorderResult,setReorderResult]=useState<ReorderResult|null>(null); const [clearConfirm,setClearConfirm]=useState(false);
   const [clearedSnapshot,setClearedSnapshot]=useState<ClearedCartSnapshot|null>(null);
+  const refreshInsights=useCallback(async()=>{
+    try{
+      setInsights(await fetchApiData<Insights>("/api/retailer/insights","تعذر تحميل بيانات المتجر"));
+    }catch{
+      setInsights(null);
+      setRedeem(false);
+    }
+  },[]);
   const load=useCallback(async()=>{
     setLoading(true);setLoadError(false);
     try{
-      const [productResult,insightsResult]=await Promise.allSettled([
+      const [rows]=await Promise.all([
         fetchApiData<Product[]>("/api/products","تعذر تحميل المنتجات"),
-        fetchApiData<Insights>("/api/retailer/insights","تعذر تحميل بيانات المتجر"),
+        refreshInsights(),
       ]);
-      if(productResult.status==="rejected")throw productResult.reason;
-      setProducts(productResult.value.map(product=>({...product,imageUrl:product.imageUrl||productImages[product.id]||null})));
-      if(insightsResult.status==="fulfilled")setInsights(insightsResult.value);
-      else{setInsights(null);setRedeem(false)}
+      setProducts(rows.map(product=>({...product,imageUrl:product.imageUrl||productImages[product.id]||null})));
     }catch{setLoadError(true);toast.error("تعذر تحميل المنتجات")}
     finally{setLoading(false)}
-  },[productImages]);
+  },[productImages,refreshInsights]);
   useEffect(()=>{
     checkoutAttempt.current=null;
-    void load();
+    if(initialProducts!==undefined){
+      setProducts(initialProducts.map(product=>({...product,imageUrl:product.imageUrl||productImages[product.id]||null})));
+      setLoading(false);
+      setLoadError(false);
+      void refreshInsights();
+    }else{
+      void load();
+    }
     const saved=localStorage.getItem(cartKey);
     if(saved){
       const restored=parseCart(saved);
@@ -65,7 +77,7 @@ export function RetailerStore({ productImages = EMPTY_PRODUCT_IMAGES, scope }: {
       sessionStorage.removeItem(reorderResultKey);
       toast.success(`تم تجهيز ${result.addedKinds} أصناف في السلة`);
     }catch{sessionStorage.removeItem(reorderResultKey)}
-  },[cartKey,load,reorderResultKey,scope]);
+  },[cartKey,initialProducts,load,productImages,reorderResultKey,refreshInsights,scope]);
   useEffect(()=>{if(cartReadyFor===scope)localStorage.setItem(cartKey,serializeCart(cart))},[cartKey,cart,cartReadyFor,scope]);
   useEffect(()=>{if(!cartOpen)return;const closeOnEscape=(event:KeyboardEvent)=>{if(event.key==="Escape")setCartOpen(false)};document.addEventListener("keydown",closeOnEscape);return()=>document.removeEventListener("keydown",closeOnEscape)},[cartOpen]);
   const categories=useMemo(()=>["الكل",...Array.from(new Set(products.map(p=>p.category)))],[products]);
@@ -99,7 +111,7 @@ export function RetailerStore({ productImages = EMPTY_PRODUCT_IMAGES, scope }: {
       checkoutAttempt.current=null;
       try{sessionStorage.removeItem(checkoutAttemptKey)}catch{}
       toast.success("تم إرسال طلبك بنجاح.");
-      await load();
+      await refreshInsights();
     }catch(e){toast.error(e instanceof Error?e.message:"تعذر إرسال الطلب. حاول مجددًا.")}
     finally{setBusy(false)}
   }
