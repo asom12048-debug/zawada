@@ -67,3 +67,24 @@ describe("driver delivery proof API", () => {
     expect(m.audit).not.toHaveBeenCalled();
   });
 });
+
+
+
+describe("driver delivery request framing", () => {
+  it("rejects duplicate orderId parameters before querying the order", async () => {
+    const request = testRequest("/api/driver/confirm-delivery", `orderId=${ids.order}&orderId=${ids.order}`);
+    expect((await GET(request)).status).toBe(400);
+    expect(m.order).not.toHaveBeenCalled();
+    expect(m.stop).not.toHaveBeenCalled();
+  });
+
+  it.each([0xff, 0xc2])("rejects invalid or truncated UTF-8 byte %i before confirmation", async byte => {
+    const request = new Request(testRequest("/api/driver/confirm-delivery"), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: new Uint8Array([byte]),
+    });
+    expect((await POST(request)).status).toBe(400);
+    expect(m.confirm).not.toHaveBeenCalled();
+  });
+});
