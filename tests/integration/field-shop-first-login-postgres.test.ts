@@ -73,7 +73,7 @@ describeDb("field-enrolled retailer first-login lifecycle", () => {
     let retailerId: string | null = null;
     let storeId: string | null = null;
     const retailerEmail = `shop-${randomUUID()}@retailer.invalid`;
-    const temporary = randomUUID() + randomUUID();
+    const temporary = randomBytes(24).toString("base64url");
     const temporaryHash = await hash(temporary, 4);
     const provider = authOptions.providers.find(item => item.type === "credentials") as CredentialsConfig | undefined;
     if (!provider?.authorize) throw new Error("Credentials provider is unavailable");
