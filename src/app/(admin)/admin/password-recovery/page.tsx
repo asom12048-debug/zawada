@@ -92,7 +92,7 @@ export default function AdminPasswordRecoveryPage() {
     </form>
     <form onSubmit={reset} className="space-y-4 rounded-lg border p-5" aria-busy={busy}>
       <label className="flex items-start gap-2"><input type="checkbox" disabled={busy} checked={confirmation} onChange={e => setConfirmation(e.target.checked)} className="mt-1" /><span>تحققت من هوية صاحب الحساب وأؤكد إعادة تعيين كلمة مروره.</span></label>
-      <button type="submit" disabled={busy || !confirmation || !userId.trim()} className="rounded bg-blue-700 px-5 py-2 text-white disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{busy ? "جارٍ التنفيذ..." : "إصدار كلمة مرور مؤقتة"}</button>
+      <button type="submit" disabled={busy || !confirmation || !userId.trim()} className="btn btn-primary disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">{busy ? "جارٍ التنفيذ..." : "إصدار كلمة مرور مؤقتة"}</button>
     </form>
     <p role="status" aria-live="polite">{message}</p>
     {credential && <section className="space-y-3 rounded-lg border p-4" aria-label="كلمة المرور المؤقتة">
