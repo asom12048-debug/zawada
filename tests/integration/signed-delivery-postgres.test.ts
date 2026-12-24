@@ -117,7 +117,7 @@ describeDb("signed delivery from checkout to warehouse-scoped download", () => {
           ["unaccounted partial quantity", [0, 0, 0]],
         ] as const) {
           const item = loadedStop.deliveredItems[0];
-          const response = await adminDeliver(post(`${path}/deliver`, partialProof(item, ...quantities)), context);
+          const response = await adminDeliver(post(`${path}/deliver`, partialProof(item, quantities[0], quantities[1], quantities[2])), context);
           expect(response.status, label).toBe(409);
           expect(await response.json()).toMatchObject({ ok: false, error: { code: "FULL_DELIVERY_REQUIRED" } });
           expect(await tx.stockBalance.findMany({ where: { warehouseId, productId: product.id }, orderBy: { id: "asc" }, select: { id: true, bucket: true, quantity: true, version: true } })).toEqual(beforeBalances);
