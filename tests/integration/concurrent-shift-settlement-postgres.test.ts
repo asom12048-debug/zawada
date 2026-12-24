@@ -57,4 +57,41 @@ const database = enabled ? new PrismaClient({ adapter: new PrismaPg({ connection
       session.id = "";
     }
   }, 30000);
+
+  it("settles two independent shifts concurrently without cross-shift cash or audit contamination", async () => {
+    const db = database!;
+    const tag = randomUUID();
+    const accountant = await db.user.create({ data: { role: "ACCOUNTANT", name: "Concurrent accountant", email: `multi-accountant-${tag}@test.invalid`, passwordHash: "fixture-only" } });
+    const drivers = await Promise.all([1, 2].map(index => db.user.create({ data: { role: "DRIVER", name: `Concurrent driver ${index}`, email: `multi-driver-${index}-${tag}@test.invalid`, passwordHash: "fixture-only" } })));
+    session.id = accountant.id;
+    const amounts = [41, 93];
+    const shifts = await Promise.all(drivers.map((driver, index) => db.driverShift.create({ data: { driverId: driver.id, currentCashInHand: amounts[index], totalCollectedCash: amounts[index] } })));
+    const keys = [randomUUID(), randomUUID()];
+    const invoke = (index: number) => settle(new Request(testRequest("/api/accountant/zero-out-shift"), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ shiftId: shifts[index].id, cashHandedToAccountant: amounts[index], idempotencyKey: keys[index] }),
+    }));
+    try {
+      const responses = await Promise.all([invoke(0), invoke(1), invoke(0), invoke(1)]);
+      expect(responses.map(response => response.status)).toEqual([200, 200, 200, 200]);
+      const bodies = await Promise.all(responses.map(response => response.json()));
+      for (const index of [0, 1]) {
+        const pair = [bodies[index], bodies[index + 2]];
+        expect(pair.filter(body => body.ok && body.data.replayed === false)).toHaveLength(1);
+        expect(pair.filter(body => body.ok && body.data.replayed === true)).toHaveLength(1);
+        const final = await db.driverShift.findUniqueOrThrow({ where: { id: shifts[index].id } });
+        expect(final.status).toBe("ZEROED_OUT");
+        expect(final.currentCashInHand.toString()).toBe("0");
+        expect(final.cashHandedToAccountant.toString()).toBe(String(amounts[index]));
+        expect(await db.cashTransaction.count({ where: { shiftId: shifts[index].id, type: "CASH_TO_ACCOUNTANT" } })).toBe(1);
+        const audit = await db.$queryRaw<{ count: bigint }[]>`SELECT COUNT(*)::bigint AS count FROM "AccountingAudit" WHERE "action" = 'SHIFT_SETTLED' AND "resourceId" = ${shifts[index].id}`;
+        expect(Number(audit[0]?.count)).toBe(1);
+      }
+      const allSettlements = await db.cashTransaction.findMany({ where: { shiftId: { in: shifts.map(shift => shift.id) }, type: "CASH_TO_ACCOUNTANT" } });
+      expect(allSettlements.reduce((sum, entry) => sum + Number(entry.amount), 0)).toBe(134);
+    } finally {
+      session.id = "";
+    }
+  }, 30000);
 });
