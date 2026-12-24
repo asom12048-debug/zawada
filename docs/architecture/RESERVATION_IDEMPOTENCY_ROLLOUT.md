@@ -1,10 +1,30 @@
-# Reservation idempotency hardening: staged rollout
+# Reservation idempotency: implementation and rollout status
 
-The canonical SHA-256 fingerprint helper and regression tests are now available. This does **not** yet enforce persisted replay identity in the Prisma adapter.
+## Current implementation
 
-## Required wiring before production
-1. Store the canonical fingerprint in a durable, uniquely associated reservation identity record inside the same Serializable transaction as fulfillment and stock movements. Prefer a dedicated unique `(tenant, idempotencyKey)` record and an immutable fingerprint field, introduced in a separately reviewed migration. Never use prefix-only movement keys as the sole replay proof.
-2. For a replay, load the persisted fingerprint and current order snapshot, compare both with the request identity, verify fulfillment and ledger reconciliation, then return `already_reserved` without writes. A changed actor, warehouse, key, order item, product or quantity must conflict.
-3. Protect concurrent identical keys and cross-order key reuse with a database uniqueness constraint. Retry only serialization failures, not identity conflicts.
-4. Test exact replay, altered payload, two concurrent identical requests, concurrent different payloads with one key, and failures between identity insert and stock movement; verify rollback and no duplicate ledger entries.
-5. Keep the existing Orders route as the sole production writer until migration, CI and code-owner review are complete.
+Persisted replay identity is now wired into the Orders reserve route:
+
+1. ReservationIdempotency stores a unique idempotency key and order identity, warehouse, actor, SHA-256 fingerprint, and fulfillment link.
+2. The Prisma adapter snapshots immutable order lines and compares the fingerprint on replay.
+3. The identity claim, fulfillment, stock balance changes, allocations, paired movement records, and identity completion execute inside the same Serializable transaction.
+4. The unique key and unique order constraints prevent cross-order key reuse and duplicate reservation identity.
+5. Legacy fulfillments without a persisted identity are rejected rather than accepted as an unverified replay.
+
+## Verified tests in the repository
+
+- Domain fingerprint tests cover deterministic item ordering and identity changes.
+- PostgreSQL identity-store concurrency tests cover identical replay, key/payload conflicts, and rollback of a failed claim.
+- The opt-in Prisma integration test verifies reserve-once, replay-without-writes, changed-key conflict, and balance/movement snapshots.
+- The opt-in legacy audit checks missing identities, orphan identities, and order/warehouse mismatches without changing data.
+
+A green CI run with skipped opt-in database tests or a fresh database does not prove the historical production dataset is reconciled.
+
+## Required before production
+
+1. Restore a production-like backup into an isolated PostgreSQL database.
+2. Run the opt-in Prisma identity integration test and the read-only legacy audit against the isolated copy.
+3. Reconcile every legacy fulfillment and movement identity with warehouse/data-owner approval. Never invent historical keys.
+4. Exercise concurrent requests through the actual API route, including changed actor, warehouse, order lines, and request key.
+5. Verify PICK/LOAD/delivery and accounting snapshots, then rehearse rollback with the release artifact and database compatibility plan.
+
+**Status:** implemented in the draft code path; production cutover remains blocked pending historical data reconciliation and staging evidence.
