@@ -32,7 +32,7 @@
     "offline:install": "sh scripts/install-offline.sh",
     "test:cart-undo": "vitest run tests/cart-history.test.ts",
     "test:cart": "vitest run tests/cart.test.ts tests/cart-history.test.ts",
-    "test:prisma-preflight": "node --test tests/scripts/prisma-environment.test.mjs tests/scripts/database-env.test.mjs",
+    "test:prisma-preflight": "node --test tests/scripts/prisma-environment.test.mjs tests/scripts/database-env.test.mjs tests/scripts/standalone-build.test.mjs",
     "test:e2e": "playwright test",
     "test:e2e:install": "playwright install chromium",
     "test:e2e:ui": "playwright test --ui",
@@ -48,7 +48,6 @@
     "next-auth": "4.24.15",
     "pg": "8.16.3",
     "react": "19.1.1",
-    "react-dom": "19.1.1",
     "sonner": "2.0.7",
     "zod": "3.25.76"
   },
