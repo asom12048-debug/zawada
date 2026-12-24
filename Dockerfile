@@ -17,7 +17,7 @@ ENV AUTH_TRUST_HOST=true
 RUN npm run db:generate
 RUN npm run build
 
-FROM node:22-bookworm-slim AS runner
+FROM base AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=3000
