@@ -16,8 +16,9 @@ Deploy Zawada as a native Node.js/Next.js process on a dedicated Linux host. No 
 2. Run `npm run lint`, `npm run typecheck`, `npm run test:run`, and `npm run build`.
 3. Run PostgreSQL integration, Redis, security and browser suites against isolated non-production services. A failed or unrun check is not a pass.
 4. Back up the target database and verify a restore. Review migrations and inventory reconciliation before `npm run db:deploy` on populated data.
-5. Configure secrets in the host's secret manager and run `npm run start` as an unprivileged supervised system service. Configure automatic restart, health monitoring, TLS, logging and rollback.
-6. Verify `/api/health`, login, role enforcement, inventory reservation, media delivery and HTTP 429/503 responses in staging.
+5. Configure secrets in `/etc/zawada/staging.env` with mode `0600`; never include `MIGRATION_DATABASE_URL` in the runtime file. Use `deploy/zawada.service.example` as a starting point for an unprivileged systemd unit, review its paths/user, then run `systemctl daemon-reload` and enable the service.
+6. Keep the Next.js process bound to loopback behind the TLS reverse proxy. Set `STAGING_URL` to the HTTPS origin and run `bash scripts/staging-smoke.sh`; it validates liveness and database readiness and refuses non-HTTPS redirects.
+7. Verify login, role enforcement, inventory reservation, media delivery and HTTP 429/503 responses in staging.
 
 ## Security-critical cutover
 
