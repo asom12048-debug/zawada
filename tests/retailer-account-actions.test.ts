@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ query: vi.fn(), write: vi.fn(), transaction: vi.fn(), create: vi.fn(), hash: vi.fn(), check: vi.fn(), send: vi.fn(), ready: vi.fn() }));
 vi.mock("@/lib/prisma", () => ({ prisma: { $queryRaw: mocks.query, $transaction: mocks.transaction, $executeRaw: mocks.write } }));
 vi.mock("bcryptjs", () => ({ hash: mocks.hash }));
@@ -11,6 +11,7 @@ const normalized = "+970590000000";
 const payload = { name: "اسم أول ثاني رابع", shopName: "محل تجريبي", city: "مدينة", zone: "منطقة", address: "وصف المكان", latitude: 31.9, longitude: 35.2, password: "synthetic-password-1" };
 const sid = `VE${"b".repeat(32)}`;
 beforeEach(() => {
+  vi.stubEnv("RETAILER_SELF_REGISTRATION_ENABLED", "true");
   vi.resetAllMocks();
   mocks.transaction.mockImplementation(fn => fn({ $queryRaw: mocks.query, $executeRaw: mocks.write, user: { create: mocks.create } }));
   mocks.write.mockResolvedValue(1);
@@ -18,6 +19,7 @@ beforeEach(() => {
   mocks.hash.mockResolvedValue("derived-test-hash");
   mocks.ready.mockReturnValue(true);
 });
+afterEach(() => vi.unstubAllEnvs());
 describe("retailer phone verification and recovery", () => {
   it("never sends or changes data when registration SMS is unavailable", async () => {
     mocks.ready.mockReturnValue(false);
