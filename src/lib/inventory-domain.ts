@@ -20,6 +20,8 @@ export class InventoryRuleError extends Error {
   }
 }
 
+const BUCKETS: readonly StockBucket[] = ["AVAILABLE", "RESERVED", "PICKED", "LOADED", "QUARANTINE", "DAMAGED"];
+
 export const emptyStock = (): StockState => ({
   AVAILABLE: 0,
   RESERVED: 0,
@@ -35,17 +37,24 @@ function assertQuantity(quantity: number) {
   }
 }
 
+function safeAdd(left: number, right: number): number {
+  const result = left + right;
+  if (!Number.isSafeInteger(result)) throw new InventoryRuleError("تجاوز رصيد المخزون الحد العددي الآمن");
+  return result;
+}
+
 function move(state: StockState, from: StockBucket, to: StockBucket, quantity: number): StockState {
   assertQuantity(quantity);
   if (state[from] < quantity) throw new InventoryRuleError(`الكمية غير كافية في حالة ${from}`);
-  return { ...state, [from]: state[from] - quantity, [to]: state[to] + quantity };
+  return { ...state, [from]: state[from] - quantity, [to]: safeAdd(state[to], quantity) };
 }
 
 export function applyInventoryCommand(state: StockState, command: InventoryCommand): StockState {
+  assertStockState(state);
   assertQuantity(command.quantity);
   switch (command.type) {
     case "RECEIVE":
-      return { ...state, AVAILABLE: state.AVAILABLE + command.quantity };
+      return { ...state, AVAILABLE: safeAdd(state.AVAILABLE, command.quantity) };
     case "RESERVE":
       return move(state, "AVAILABLE", "RESERVED", command.quantity);
     case "RELEASE_RESERVATION":
@@ -67,11 +76,13 @@ export function applyInventoryCommand(state: StockState, command: InventoryComma
 }
 
 export function physicalOnHand(state: StockState): number {
-  return state.AVAILABLE + state.RESERVED + state.PICKED + state.LOADED + state.QUARANTINE + state.DAMAGED;
+  assertStockState(state);
+  return BUCKETS.reduce((sum, bucket) => safeAdd(sum, state[bucket]), 0);
 }
 
 export function assertStockState(state: StockState) {
-  for (const [bucket, value] of Object.entries(state)) {
+  for (const bucket of BUCKETS) {
+    const value = state[bucket];
     if (!Number.isSafeInteger(value) || value < 0) {
       throw new InventoryRuleError(`رصيد غير صالح في ${bucket}`);
     }
