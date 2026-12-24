@@ -7,6 +7,9 @@ on:
       - 'tests/integration/null-lot-unique-postgres.test.ts'
       - 'tests/integration/null-lot-migration-rollback-postgres.test.ts'
       - 'tests/integration/null-lot-cycle-count-rollback-postgres.test.ts'
+      - 'tests/integration/stock-balance-null-lot-upsert-postgres.test.ts'
+      - 'src/lib/stock-balance.ts'
+      - 'prisma/migrations/20261224090000_null_lot_unique_not_distinct/migration.sql'
       - 'scripts/test-null-lot-backup-restore.sh'
       - 'scripts/check-null-lot-postgres-version.sh'
       - 'scripts/test-null-lot-postgres-version.sh'
@@ -50,12 +53,11 @@ jobs:
           test "$(psql -Atqc 'SELECT count(*) FROM (SELECT 1 FROM "StockBalance" WHERE "lotId" IS NULL GROUP BY "locationId", "productId", bucket HAVING count(*) > 1) x')" = 0
           test "$(psql -Atqc 'SELECT count(*) FROM (SELECT 1 FROM "FulfillmentAllocation" WHERE "lotId" IS NULL GROUP BY "fulfillmentId", "orderItemId", "locationId" HAVING count(*) > 1) x')" = 0
           test "$(psql -Atqc 'SELECT count(*) FROM (SELECT 1 FROM "CycleCountLine" WHERE "lotId" IS NULL GROUP BY "cycleCountId", "locationId", "productId" HAVING count(*) > 1) x')" = 0
-      - name: Rehearse reviewed proposal only on disposable database
+      - name: Verify deployed migration installed all three NULLS NOT DISTINCT indexes
         run: |
-          psql -v ON_ERROR_STOP=1 -f prisma/migration-proposals/null_lot_unique_not_distinct.sql
           test "$(psql -Atqc 'SELECT count(*) FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid WHERE c.relname IN ('\''StockBalance_null_lot_identity_guard'\'', '\''FulfillmentAllocation_null_lot_identity_guard'\'', '\''CycleCountLine_null_lot_identity_guard'\'') AND i.indisunique AND i.indnullsnotdistinct AND i.indisvalid')" = 3
-      - name: Verify concurrent uniqueness and rollback on isolated fixtures
-        run: npx --no-install vitest run tests/integration/null-lot-unique-postgres.test.ts tests/integration/null-lot-migration-rollback-postgres.test.ts tests/integration/null-lot-cycle-count-rollback-postgres.test.ts --reporter=verbose
+      - name: Verify concurrent uniqueness, atomic balance increments and rollback
+        run: npx --no-install vitest run tests/integration/null-lot-unique-postgres.test.ts tests/integration/null-lot-migration-rollback-postgres.test.ts tests/integration/null-lot-cycle-count-rollback-postgres.test.ts tests/integration/stock-balance-null-lot-upsert-postgres.test.ts --reporter=verbose
       - name: Verify synthetic backup and restore preserves inventory and indexes
         run: bash scripts/test-null-lot-backup-restore.sh
       - name: PostgreSQL logs on failure

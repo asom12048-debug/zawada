@@ -19,7 +19,7 @@ const suite = enabled ? describe : describe.skip;
 const stages = [
   'orderFulfillment.create',
   'stockBalance.updateMany',
-  'stockBalance.create',
+  'stockBalance.atomicUpsert',
   'fulfillmentAllocation.create',
   'stockMovement.createMany',
   'orderFulfillment.update',
@@ -27,6 +27,22 @@ const stages = [
 
 type Stage = typeof stages[number];
 function injectAfterWrite(tx: Prisma.TransactionClient, target: Stage): Prisma.TransactionClient {
+  // incrementStockBalance now executes one transaction-scoped SQL upsert rather
+  // than Prisma stockBalance.create. Inject after that real SQL write so this
+  // regression continues to prove PostgreSQL rolls the write back.
+  if (target === 'stockBalance.atomicUpsert') {
+    return new Proxy(tx, {
+      get(client, key, receiver) {
+        const original = Reflect.get(client, key, receiver);
+        if (key !== '$queryRaw') return original;
+        return async (...args: unknown[]) => {
+          await Reflect.apply(original as (...args: unknown[]) => Promise<unknown>, client, args);
+          throw new Error(`injected failure after ${target}`);
+        };
+      },
+    });
+  }
+
   const [modelName, methodName] = target.split('.') as [keyof Prisma.TransactionClient, string];
   return new Proxy(tx, {
     get(client, key, receiver) {
