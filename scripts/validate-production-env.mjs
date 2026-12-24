@@ -56,7 +56,7 @@ function validateDatabaseUrl(name, rawUrl, { runtime = false } = {}) {
       errors.push(`${name} must require TLS using sslmode=require, verify-ca, or verify-full`);
     }
     if (ciInsecureAllowed && !localHosts.has(url.hostname)) errors.push("ALLOW_INSECURE_DATABASE may only target local disposable PostgreSQL");
-    const database = decodeURIComponent(url.pathname.replace(/^\\//, ""));
+    const database = decodeURIComponent(url.pathname.slice(1));
     const schema = url.searchParams.get("schema") ?? "public";
     if (!database) errors.push(`${name} must specify a database name`);
     if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(schema)) errors.push(`${name} has an invalid PostgreSQL schema identifier`);
