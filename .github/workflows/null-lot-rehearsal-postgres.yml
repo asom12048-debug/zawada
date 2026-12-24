@@ -55,7 +55,7 @@ jobs:
           test "$(psql -Atqc 'SELECT count(*) FROM (SELECT 1 FROM "CycleCountLine" WHERE "lotId" IS NULL GROUP BY "cycleCountId", "locationId", "productId" HAVING count(*) > 1) x')" = 0
       - name: Verify deployed migration installed all three NULLS NOT DISTINCT indexes
         run: |
-          test "$(psql -Atqc 'SELECT count(*) FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid WHERE c.relname IN ('\\''StockBalance_null_lot_identity_guard'\\'', '\\''FulfillmentAllocation_null_lot_identity_guard'\\'', '\\''CycleCountLine_null_lot_identity_guard'\\'') AND i.indisunique AND i.indnullsnotdistinct AND i.indisvalid')" = 3
+          test "$(psql -Atqc 'SELECT count(*) FROM pg_index i JOIN pg_class c ON c.oid=i.indexrelid WHERE c.relname IN ('\''StockBalance_null_lot_identity_guard'\'', '\''FulfillmentAllocation_null_lot_identity_guard'\'', '\''CycleCountLine_null_lot_identity_guard'\'') AND i.indisunique AND i.indnullsnotdistinct AND i.indisvalid')" = 3
       - name: Verify concurrent uniqueness, atomic balance increments and rollback
         run: npx --no-install vitest run tests/integration/null-lot-unique-postgres.test.ts tests/integration/null-lot-migration-rollback-postgres.test.ts tests/integration/null-lot-cycle-count-rollback-postgres.test.ts tests/integration/stock-balance-null-lot-upsert-postgres.test.ts --reporter=verbose
       - name: Verify synthetic backup and restore preserves inventory and indexes
