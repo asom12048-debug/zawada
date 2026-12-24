@@ -5,7 +5,7 @@ vi.mock("@/lib/authorize", () => ({ requireRole: mocks.role, HttpError: class Ht
 vi.mock("@/lib/prisma", () => ({ prisma: { $transaction: mocks.tx } }));
 import { statementPeriod } from "../src/lib/accounting-statement";
 import { GET } from "../src/app/api/accountant/statement-export/route";
-const request = () => testRequest("/api/accountant/statement-export", "store=shop-a&from=2026-01-01&to=2026-01-31");
+const request = (store = "shop-a") => testRequest("/api/accountant/statement-export", `store=${store}&from=2026-01-01&to=2026-01-31`);
 const tx = { $queryRaw: mocks.sql, $executeRaw: mocks.exec };
 beforeEach(() => {
  vi.resetAllMocks();
@@ -37,6 +37,17 @@ describe("account statements", () => {
   expect(csv).toContain('"رصيد افتتاحي","","","","","","100.50"');
   expect(csv).toContain('"دفعة","o","· =1+1","نقدًا","0.00","20.25","80.25"');
   expect(csv).toContain('"رصيد ختامي","","","","","","80.25"');
+ });
+ it.each(["accountant-c", "accountant-d"])("%s can export statements for either store", async accountantId => {
+  mocks.role.mockResolvedValue({ user: { id: accountantId, role: "ACCOUNTANT" } });
+  for (const store of ["shop-a", "shop-b"]) {
+   mocks.sql.mockResolvedValueOnce([{ shop: store, opening: "0.00", closing: "25.00", review: 0n, occurredAt: null, kind: null, orderId: null, reference: null, method: null, debit: null, credit: null, balance: null }]);
+   const response = await GET(request(store));
+   expect(response.status).toBe(200);
+   expect(mocks.sql.mock.calls.at(-1)?.slice(1)).toEqual([store, "2026-01-01T00:00:00.000Z", "2026-02-01T00:00:00.000Z", 5001]);
+  }
+  expect(mocks.role).toHaveBeenCalledTimes(2);
+  expect(mocks.role).toHaveBeenNthCalledWith(1, ["ADMIN", "ACCOUNTANT"]);
  });
  it("does not download a missing store or a truncated statement", async () => {
   mocks.sql.mockResolvedValueOnce([]).mockResolvedValueOnce(Array(5001).fill({}));
