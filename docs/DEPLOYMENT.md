@@ -14,7 +14,8 @@
 ## بناء حزمة الإصدار
 1. اختر commit مدمجاً في `main` واجتاز جميع فحوص CI المطلوبة.
 2. على build worker نظيف نفّذ `npm ci` و`npm run db:generate` و`npm run lint` و`npm run typecheck` و`npm run test:run` و`npm run build`.
-3. احفظ حزمة الإصدار مع commit SHA وبصمة checksum؛ لا تعِد بناءها بين staging والإنتاج.
+3. أمر البناء ينشئ Next.js standalone server وينسخ إليه `.next/static` و`public` تلقائياً؛ شغّل الحزمة من `.next/standalone/server.js` عبر `npm run start` أو systemd.
+4. احفظ حزمة الإصدار مع commit SHA وبصمة checksum؛ لا تعِد بناءها بين staging والإنتاج.
 
 ## النشر إلى staging
 1. جهّز قاعدة staging جديدة مستقلة، بأدوار runtime وmigration منفصلة، وTLS.
