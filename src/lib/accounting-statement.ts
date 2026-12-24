@@ -1,4 +1,4 @@
-import { HttpError, requireRole } from "@/lib/authorize";
+import { HttpError } from "@/lib/authorize";
 import { FINANCE_EXPORT_LIMIT } from "@/lib/accounting-report";
 import { csvCell } from "@/lib/field-shop-csv";
 import { prisma } from "@/lib/prisma";
