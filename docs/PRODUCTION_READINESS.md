@@ -4,12 +4,13 @@ This runbook separates controls enforced by the repository from controls that mu
 
 ## Release gates enforced by this repository
 
-1. CI, CodeQL, Gitleaks, pre-merge smoke, and production-readiness checks must pass on the exact commit being released.
-2. `node scripts/validate-production-env.mjs` validates required variable presence, rejects placeholder secrets and superuser-style application database users, requires separate runtime and migration roles, and requires PostgreSQL TLS unless explicitly overridden for disposable local CI.
-3. `node scripts/migration-preflight.mjs` performs read-only database inspection, reports pending migrations with SHA-256 checksums, and fails if the database records a migration absent from the release.
-4. `bash scripts/deploy-production.sh` validates both database roles, runs read-only preflight, deploys migrations with `ZAWADA_MIGRATION_DATABASE_URL`, then repeats preflight.
-5. `/api/health?mode=live` is the liveness endpoint. `/api/health` is readiness and verifies database connectivity.
-6. The demo seed refuses to run in production, requires explicit `ALLOW_DEMO_SEED=true`, accepts its password only through `DEMO_SEED_PASSWORD`, and is restricted to a local database.
+1. CI, CodeQL, Gitleaks, pre-merge smoke, production-readiness checks, and the production dependency audit must pass on the exact commit being released.
+2. `.github/workflows/dependency-security-audit.yml` runs `npm audit --omit=dev` on dependency manifest/lockfile changes and pushes to `main`.
+3. `node scripts/validate-production-env.mjs` validates required variable presence, rejects placeholder secrets and superuser-style application database users, requires separate runtime and migration roles, and requires PostgreSQL TLS unless explicitly overridden for disposable local CI.
+4. `node scripts/migration-preflight.mjs` performs read-only database inspection, reports pending migrations with SHA-256 checksums, and fails if the database records a migration absent from the release.
+5. `bash scripts/deploy-production.sh` validates both database roles, runs read-only preflight, deploys migrations with `ZAWADA_MIGRATION_DATABASE_URL`, then repeats preflight.
+6. `/api/health?mode=live` is the liveness endpoint. `/api/health` is readiness and verifies database connectivity.
+7. The demo seed refuses to run in production, requires explicit `ALLOW_DEMO_SEED=true`, accepts its password only through `DEMO_SEED_PASSWORD`, and is restricted to a local database.
 
 ## Required platform configuration
 
