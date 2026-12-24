@@ -55,6 +55,7 @@ model User {
   role UserRole
   emailVerified DateTime?
   retailerStore RetailerStore?
+  accountantStoreAccesses AccountantStoreAccess[]
   driverShifts DriverShift[]
   reviewedCashAlerts CashAlert[] @relation("CashAlertReviewer")
   staffStatusActions StaffStatusAudit[] @relation("StaffStatusAuditActor")
@@ -93,11 +94,22 @@ model RetailerStore {
   orderCooldownMinutes Int @default(10)
   orders Order[]
   ledger CashbackLedger[]
+  accountantAccesses AccountantStoreAccess[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([city, zone])
   @@index([isActive])
 }
+model AccountantStoreAccess {
+  accountantId String
+  accountant User @relation(fields: [accountantId], references: [id], onDelete: Cascade)
+  retailerStoreId String
+  retailerStore RetailerStore @relation(fields: [retailerStoreId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@id([accountantId, retailerStoreId])
+  @@index([retailerStoreId])
+}
+
 model Supplier {
   purchaseOrders PurchaseOrder[]
   id String @id @default(cuid())
