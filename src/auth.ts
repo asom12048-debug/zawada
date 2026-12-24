@@ -65,7 +65,7 @@ export const authOptions: NextAuthOptions = {
         user = account ? await prisma.user.findUnique({ where: { id: account.userId }, select }) : null;
         eligible = user?.role === "RETAILER";
       } else if (alias) {
-        const [account] = await prisma.$queryRaw<{ id: string }[]>`SELECT u."id" FROM "User" u JOIN "RetailerStore" s ON s."ownerId" = u."id" JOIN "ShopFieldEnrollment" e ON e."storeId" = s."id" WHERE u."email" = ${identifier} AND u."role" = 'RETAILER' AND e."activatedAt" IS NOT NULL`;
+        const [account] = await prisma.$queryRaw<{ id: string }[]>`SELECT u."id" FROM "User" u JOIN "RetailerStore" s ON s."ownerId" = u."id" JOIN "ShopFieldEnrollment" e ON e."storeId" = s."id" WHERE u."email" = ${identifier} AND u."role" = 'RETAILER' AND (e."activatedAt" IS NOT NULL OR (u."passwordChangeRequired" = TRUE AND e."activatedAt" IS NULL AND e."activationDigest" IS NOT NULL AND e."activationExpires" > NOW()))`;
         user = account ? await prisma.user.findUnique({ where: { id: account.id }, select }) : null;
         eligible = user?.role === "RETAILER";
       } else {
