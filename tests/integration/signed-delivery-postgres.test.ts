@@ -118,7 +118,8 @@ describeDb("signed delivery from checkout to warehouse-scoped download", () => {
         ] as const) {
           const item = loadedStop.deliveredItems[0];
           const response = await adminDeliver(post(`${path}/deliver`, partialProof(item, ...quantities)), context);
-          await rejected(response, 409, "FULL_DELIVERY_REQUIRED");
+          expect(response.status, label).toBe(409);
+          expect(await response.json()).toMatchObject({ ok: false, error: { code: "FULL_DELIVERY_REQUIRED" } });
           expect(await tx.stockBalance.findMany({ where: { warehouseId, productId: product.id }, orderBy: { id: "asc" }, select: { id: true, bucket: true, quantity: true, version: true } })).toEqual(beforeBalances);
           expect(await tx.stockMovement.count({ where: { referenceId: loadedStop.id, type: "DELIVERY" } })).toBe(0);
           expect(await tx.cashTransaction.count({ where: { shiftId } })).toBe(0);
@@ -127,7 +128,6 @@ describeDb("signed delivery from checkout to warehouse-scoped download", () => {
           const unchangedStop = await tx.deliveryStop.findUniqueOrThrow({ where: { orderId }, include: { deliveredItems: true } });
           expect(unchangedStop.status).toBe("LOADED");
           expect(unchangedStop.deliveredItems[0]).toMatchObject({ deliveredQuantity: 0, returnedQuantity: 0, damagedQuantity: 0 });
-          expect(label).toBeTruthy();
         }
         const base = { orderId, cashCollected: 25, idempotencyKey: randomUUID() };
         const submit = (body: object) => confirm(post("/api/driver/confirm-delivery", body));
