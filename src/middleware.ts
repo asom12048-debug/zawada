@@ -17,7 +17,9 @@ function rateLimitUnavailable() {
 }
 async function rateLimit(req: Request, pathname: string) {
   const isAuth = pathname.startsWith("/api/auth/");
-  const isMutation = pathname.startsWith("/api/") && !["GET", "HEAD", "OPTIONS"].includes(req.method);
+  // Next.js Server Actions POST to page routes, not necessarily /api. Protect every
+  // non-safe HTTP method so those mutations cannot bypass the shared limiter.
+  const isMutation = !["GET", "HEAD", "OPTIONS"].includes(req.method);
   if (!isAuth && !isMutation) return null;
   const limit = isAuth ? 20 : 120;
   if (process.env.DISTRIBUTED_RATE_LIMIT_ENABLED === "true") {
@@ -67,7 +69,7 @@ function allowedRole(path: string, role: Role) {
   ];
   if (
     matchesPath(path, accountantAdminPaths)
-    || /^\/api\/admin\/warehouse\/orders\/[^/]+\/(?:reserve|pick)$/.test(path)
+    || /^\\/api\\/admin\\/warehouse\\/orders\\/[^/]+\\/(?:reserve|pick)$/.test(path)
   ) return role === "ADMIN" || role === "ACCOUNTANT";
   if (matchesPath(path, ["/admin", "/api/admin"])) return role === "ADMIN";
   if (matchesPath(path, ["/accounting", "/api/accountant"])) return role === "ACCOUNTANT" || role === "ADMIN";
