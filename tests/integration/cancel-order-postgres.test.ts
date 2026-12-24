@@ -31,13 +31,22 @@ describeDb("order cancellation against PostgreSQL", () => {
     const input = { orderId: order.id, actorId: admin.id, reason: "Shop asked to cancel" };
     const results = await Promise.all([cancelOrder(db, input), cancelOrder(db, input)]);
     expect(results.sort()).toEqual(["ALREADY_CANCELLED", "CANCELLED"]);
-    expect((await db.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe("POSTPONED_CLOSED");
+    expect((await db.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe("CANCELLED");
     expect((await db.retailerStore.findUniqueOrThrow({ where: { id: store.id } })).cashbackBalance.toNumber()).toBe(3);
     expect(await db.cashbackLedger.count({ where: { orderId: order.id, type: "REFUNDED" } })).toBe(1);
     const [unlock] = await db.$queryRaw<{ amount: unknown }[]>`SELECT "amount" FROM "RetailerRewardUnlock" WHERE "retailerId" = ${store.id}`;
     expect(Number(unlock.amount)).toBe(3);
     const audit = await db.$queryRaw<{ reason: string }[]>`SELECT "reason" FROM "AdminOrderCorrection" WHERE "orderId" = ${order.id}`;
     expect(audit).toEqual([{ reason: input.reason }]);
+  });
+
+  it("does not reinterpret a postponed/closed order as cancelled", async () => {
+    const { db, admin, store, order } = await fixture(2);
+    await db.order.update({ where: { id: order.id }, data: { status: "POSTPONED_CLOSED" } });
+    await expect(cancelOrder(db, { orderId: order.id, actorId: admin.id, reason: "Try to cancel later" })).resolves.toBe("NOT_CANCELLABLE");
+    expect((await db.order.findUniqueOrThrow({ where: { id: order.id } })).status).toBe("POSTPONED_CLOSED");
+    expect((await db.retailerStore.findUniqueOrThrow({ where: { id: store.id } })).cashbackBalance.toNumber()).toBe(0);
+    expect(await db.cashbackLedger.count({ where: { orderId: order.id, type: "REFUNDED" } })).toBe(0);
   });
 
   it("refuses an order that already has fulfillment", async () => {

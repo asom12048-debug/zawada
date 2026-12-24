@@ -7,7 +7,8 @@ describe("retailer order tracking progress", () => {
     expect(ORDER_TRACKING_RANK.DELIVERED_CREDIT).toBe(2);
   });
 
-  it("does not mark a postponed order as delivered", () => {
+  it("keeps postponed/closed and cancelled orders outside delivery progress", () => {
     expect(ORDER_TRACKING_RANK.POSTPONED_CLOSED).toBe(0);
+    expect(ORDER_TRACKING_RANK.CANCELLED).toBe(0);
   });
 });

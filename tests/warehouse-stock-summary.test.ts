@@ -10,6 +10,13 @@ describe("warehouse stock summary", () => {
     expect(summary).toEqual({ totalAvailable: 3000, totalReserved: 300, lowStock: [] });
   });
 
+  it("preserves negative quantities and sums bucket rows without clamping", () => {
+    const summary = summarizeStock(["p"], [row("p", "AVAILABLE", -3), row("p", "AVAILABLE", 5), row("p", "RESERVED", -2)]);
+    expect(summary.totalAvailable).toBe(2);
+    expect(summary.totalReserved).toBe(-2);
+    expect(summary.lowStock).toEqual([{ productId: "p", available: 2, reserved: -2 }]);
+  });
+
   it("flags products without balances and ignores inactive products and other buckets", () => {
     const summary = summarizeStock(["a", "b", "c"], [row("a", "AVAILABLE", 11), row("b", "AVAILABLE", 10), row("b", "DAMAGED", 99), row("inactive", "AVAILABLE", 500), row("b", "RESERVED", 4)]);
     expect(summary.totalAvailable).toBe(21);
