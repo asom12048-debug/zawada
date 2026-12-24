@@ -1,8 +1,9 @@
-name: Multiple collections settlement PostgreSQL
+name: Multiple real order collections and settlement PostgreSQL
 on:
   pull_request:
     paths:
       - "tests/integration/multiple-collections-settlement-postgres.test.ts"
+      - "tests/integration/two-orders-full-journey-postgres.test.ts"
       - "src/app/api/accountant/zero-out-shift/route.ts"
       - "prisma/**"
       - ".github/workflows/multiple-collections-settlement-postgres.yml"
@@ -10,6 +11,7 @@ on:
     branches: [main]
     paths:
       - "tests/integration/multiple-collections-settlement-postgres.test.ts"
+      - "tests/integration/two-orders-full-journey-postgres.test.ts"
       - "src/app/api/accountant/zero-out-shift/route.ts"
       - "prisma/**"
       - ".github/workflows/multiple-collections-settlement-postgres.yml"
@@ -18,11 +20,11 @@ permissions:
   contents: read
 jobs:
   multiple-collections:
-    name: Multiple collections settlement / PostgreSQL
+    name: Full two-order lifecycle plus independent settlement / PostgreSQL
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 30
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/zawada_collections_test?schema=public
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/jit_fmcg_test?schema=public
       RUN_DB_TESTS: "true"
       AUTH_SECRET: ci-only-not-for-production
       AUTH_TRUST_HOST: "true"
@@ -30,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Start isolated native PostgreSQL
-        run: bash scripts/ci-start-postgres.sh zawada_collections_test
+        run: bash scripts/ci-start-postgres.sh jit_fmcg_test
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -39,7 +41,11 @@ jobs:
       - run: npm run db:schema:merge
       - run: npm run db:generate
       - run: npm run db:deploy
-      - name: Run multiple collections settlement test (must not skip)
+      - name: Run complete two-order receiving-to-settlement API journey
+        run: |
+          test "$RUN_DB_TESTS" = true
+          npx vitest run tests/integration/two-orders-full-journey-postgres.test.ts --reporter=verbose
+      - name: Run independent multi-order delivery and settlement regression
         run: |
           test "$RUN_DB_TESTS" = true
           npx vitest run tests/integration/multiple-collections-settlement-postgres.test.ts --reporter=verbose
