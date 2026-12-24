@@ -6,7 +6,6 @@ import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 
 const TAKE = 25;
-const roles = ["ACCOUNTANT", "ADMIN"] as const;
 export const receivablePaymentInput = z.object({
  id: z.string().uuid(), orderId: z.string().min(1).max(128),
  amount: z.string().regex(/^\d{1,12}(?:\.\d{1,2})?$/).refine(value => /[1-9]/.test(value)),
