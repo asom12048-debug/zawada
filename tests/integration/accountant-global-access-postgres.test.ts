@@ -6,7 +6,6 @@ import { credentialVersion } from "@/lib/auth-credential-version";
 import { testRequest } from "../helpers/test-request";
 
 let session: { user: { id: string; role: string } } | null = null;
-vi.mock("@/auth", () => ({ authOptions: {} }));
 vi.mock("next-auth", () => ({ getServerSession: async () => session }));
 import { GET as controlExport } from "../../src/app/api/accountant/control-export/route";
 import { GET as statementExport } from "../../src/app/api/accountant/statement-export/route";
