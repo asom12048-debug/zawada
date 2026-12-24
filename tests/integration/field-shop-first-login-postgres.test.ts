@@ -1,8 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { compare, hash } from "bcryptjs";
 import { describe, expect, it } from "vitest";
-import type { CredentialsConfig } from "next-auth/providers/credentials";
-import { authOptions } from "@/auth";
+import { authorizeCredentials } from "@/auth";
 
 const describeDb = process.env.RUN_DB_TESTS === "true" ? describe : describe.skip;
 
@@ -20,9 +19,7 @@ describeDb("field-enrolled retailer first-login lifecycle", () => {
     });
     let retailerId: string | null = null;
     let storeId: string | null = null;
-    const provider = authOptions.providers.find(item => item.type === "credentials") as CredentialsConfig | undefined;
-    if (!provider?.authorize) throw new Error("Credentials provider is unavailable");
-    const authorize = (password: string) => provider.authorize!({ email: retailerEmail, password }, {} as never);
+    const authorize = (password: string) => authorizeCredentials({ email: retailerEmail, password });
     try {
       await prisma.$executeRaw`INSERT INTO "ShopFieldAgent" ("userId", "grantedBy", "enabled") VALUES (${agent.id}, ${agent.id}, TRUE)`;
       const retailer = await prisma.user.create({
@@ -83,8 +80,7 @@ describeDb("field-enrolled retailer first-login lifecycle", () => {
     const retailerEmail = `shop-${randomUUID()}@retailer.invalid`;
     const temporary = randomBytes(24).toString("base64url");
     const temporaryHash = await hash(temporary, 4);
-    const provider = authOptions.providers.find(item => item.type === "credentials") as CredentialsConfig | undefined;
-    if (!provider?.authorize) throw new Error("Credentials provider is unavailable");
+
     try {
       await prisma.$executeRaw`INSERT INTO "ShopFieldAgent" ("userId", "grantedBy", "enabled") VALUES (${agent.id}, ${agent.id}, TRUE)`;
       const retailer = await prisma.user.create({
@@ -95,7 +91,7 @@ describeDb("field-enrolled retailer first-login lifecycle", () => {
       retailerId = retailer.id;
       storeId = retailer.retailerStore!.id;
       await prisma.$executeRaw`INSERT INTO "ShopFieldEnrollment" ("storeId", "agentId", "photo", "mime", "activationDigest", "activationExpires") VALUES (${storeId}, ${agent.id}, ${new Uint8Array([0xff, 0xd8, 0xff])}, 'image/jpeg', ${temporaryHash}, NOW() - INTERVAL '1 minute')`;
-      const result = await provider.authorize!({ email: retailerEmail, password: temporary }, {} as never);
+      const result = await authorizeCredentials({ email: retailerEmail, password: temporary });
       expect(result).toBeNull();
     } finally {
       if (storeId) {
