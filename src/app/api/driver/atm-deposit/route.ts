@@ -3,6 +3,7 @@ import { apiError, HttpError, requireRole } from "@/lib/authorize";
 import { D } from "@/lib/money";
 import { hasCentPrecision } from "@/lib/money-precision";
 import { prisma } from "@/lib/prisma";
+import { isPrismaCode, withTransactionRetry } from "@/lib/prisma-errors";
 import { securityAudit } from "@/lib/security-audit";
 import { z } from "zod";
 
@@ -34,7 +35,7 @@ export async function POST(request: Request) {
   try {
     const session = await requireRole(["DRIVER"]);
     const input = schema.parse(await request.json());
-    const result = await prisma.$transaction(async (transaction) => {
+    const result = await withTransactionRetry(() => prisma.$transaction(async (transaction) => {
       const replay = await transaction.cashTransaction.findUnique({ where: { idempotencyKey: input.idempotencyKey } });
       if (replay) {
         if (replay.shiftId !== input.shiftId || replay.type !== "ATM_DEPOSIT" || !D(replay.amount).eq(input.amount) || replay.receiptImageUrl !== input.receiptImageUrl) throw new HttpError(409, "IDEMPOTENCY_KEY_CONFLICT");
@@ -49,8 +50,11 @@ export async function POST(request: Request) {
       if (updated.count !== 1) throw new HttpError(409, "CASH_BALANCE_CHANGED");
       await transaction.cashTransaction.create({ data: { shiftId: current.id, type: "ATM_DEPOSIT", amount: input.amount, receiptImageUrl: input.receiptImageUrl, idempotencyKey: input.idempotencyKey } });
       return { shift: await transaction.driverShift.findUniqueOrThrow({ where: { id: current.id } }), replayed: false as const };
-    }, { isolationLevel: "Serializable" });
+    }, { isolationLevel: "Serializable" }));
     securityAudit(request, { action: "ATM_DEPOSIT", result: result.replayed ? "REPLAY" : "SUCCESS", actorId: session.user.id, actorRole: session.user.role, resourceType: "DriverShift", resourceId: result.shift.id, metadata: { amount: input.amount } });
     return apiSuccess({ shiftId: result.shift.id, totalAtmDeposits: result.shift.totalAtmDeposits.toString(), currentCashInHand: result.shift.currentCashInHand.toString(), replayed: result.replayed }, { request });
-  } catch (error) { return apiError(error, request); }
+  } catch (error) {
+    if (isPrismaCode(error, "P2034")) return apiError(new HttpError(409, "ATM_DEPOSIT_CONFLICT_RETRY"), request);
+    return apiError(error, request);
+  }
 }

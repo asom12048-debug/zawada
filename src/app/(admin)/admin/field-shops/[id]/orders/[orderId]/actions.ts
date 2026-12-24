@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/authorize";
 import { canCorrectOrder, correctionHasLinks, priceCorrection } from "@/lib/admin-order-correction";
 import { D } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
+import { withTransactionRetry } from "@/lib/prisma-errors";
 import { businessDayBounds } from "@/lib/business-calendar";
 
 export async function correctAdminShopOrder(storeId: string, orderId: string, version: string, _state: string, form: FormData) {
@@ -20,7 +21,7 @@ export async function correctAdminShopOrder(storeId: string, orderId: string, ve
   quantities.set(id, Number(value));
  }
  try {
-  const result = await prisma.$transaction(async tx => {
+  const result = await withTransactionRetry(() => prisma.$transaction(async tx => {
    const [scope] = await tx.$queryRaw<{ id: string }[]>`SELECT o."id" FROM "Order" o JOIN "ShopFieldEnrollment" e ON e."storeId" = o."retailerId" WHERE o."id" = ${orderId} AND o."retailerId" = ${storeId} FOR UPDATE OF o`;
    if (!scope) return "الطلب غير موجود لهذا المحل.";
    const order = await tx.order.findUnique({ where: { id: orderId }, include: { items: { include: { product: { select: { isActive: true } } } }, retailer: { select: { maxDailySpend: true } } } });
@@ -45,7 +46,7 @@ export async function correctAdminShopOrder(storeId: string, orderId: string, ve
    const after = JSON.stringify({ notes, payable: changed.length ? totals.finalPayableCod.toString() : order.finalPayableCod.toString(), lines: lines.filter(item => changedIds.has(item.id)).map(({ id, quantity }) => ({ id, quantity })) });
    await tx.$executeRaw`INSERT INTO "AdminOrderCorrection" ("id", "orderId", "actorId", "reason", "before", "after") VALUES (${randomUUID()}, ${orderId}, ${session.user.id}, ${reason.trim()}, ${before}::jsonb, ${after}::jsonb)`;
    return "";
-  }, { isolationLevel: "Serializable" });
+  }, { isolationLevel: "Serializable" }));
   if (result) return result;
   revalidatePath("/admin/field-shops");
   revalidatePath("/admin/product-demand");
