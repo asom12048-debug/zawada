@@ -13,7 +13,7 @@ export default async function NewReceiptPage() {
   return (
     <main className="warehouse-page">
       <div className="section-header">
-        <div><p className="eyebrow">استلام المورد</p><h2>إدخال بضاعة جديدة</h2><p>يمكن استلام الصنف كمسودة قبل نشره للمحلات؛ الاستلام لا ينشره تلقائيًا.</p></div>
+        <div><p className="eyebrow">استلام المورد</p><h1>إدخال بضاعة جديدة</h1><p>يمكن استلام الصنف كمسودة قبل نشره للمحلات؛ الاستلام لا ينشره تلقائيًا.</p></div>
         <Link className="btn btn-secondary" href="/admin/suppliers">إدارة الموردين</Link>
       </div>
       {!suppliers.length && <div className="inline-alert danger">لا يوجد موردون. أضف المورد أولًا من <Link href="/admin/suppliers">صفحة الموردين</Link>.</div>}
