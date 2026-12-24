@@ -46,7 +46,7 @@ export async function POST(request: Request, context: { params: Promise<{ orderI
     if (request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json") throw new HttpError(415, "UNSUPPORTED_MEDIA_TYPE");
     const declaredHeader = request.headers.get("content-length");
     if (declaredHeader !== null) {
-      if (!/^\\d+$/.test(declaredHeader)) throw new HttpError(400, "VALIDATION_ERROR");
+      if (!/^[0-9]+$/.test(declaredHeader)) throw new HttpError(400, "VALIDATION_ERROR");
       if (Number(declaredHeader) > MAX_DELIVERY_BODY_BYTES) throw new HttpError(413, "DELIVERY_PROOF_TOO_LARGE");
     }
     const { orderId: rawOrderId } = await context.params;
