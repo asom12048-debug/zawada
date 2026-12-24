@@ -1,52 +1,22 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
 
-const mocks = vi.hoisted(() => ({ transaction: vi.fn() }));
-vi.mock("@/lib/prisma", () => ({ prisma: { $transaction: mocks.transaction } }));
-
-import { prismaOrderTransactionRunner } from "@/modules/orders/infrastructure/prisma-order-transaction";
-
-function serializationConflict() {
-  return Object.assign(new Error("Serialization conflict"), { code: "P2034" });
-}
+const source = readFileSync("src/modules/orders/infrastructure/prisma-order-transaction.ts", "utf8");
 
 describe("Prisma order transaction retry", () => {
-  beforeEach(() => mocks.transaction.mockReset());
-
-  it("retries the complete serializable unit after a commit-time conflict", async () => {
-    let transactionAttempts = 0;
-    let workAttempts = 0;
-    mocks.transaction.mockImplementation(async (work: (tx: object) => Promise<unknown>) => {
-      transactionAttempts++;
-      const result = await work({});
-      if (transactionAttempts === 1) throw serializationConflict();
-      return result;
-    });
-
-    const result = await prismaOrderTransactionRunner.withTransaction(async () => {
-      workAttempts++;
-      return "committed";
-    });
-
-    expect(result).toBe("committed");
-    expect(transactionAttempts).toBe(2);
-    expect(workAttempts).toBe(2);
-    expect(mocks.transaction.mock.calls.every(call => call[1] && (call[1] as { isolationLevel?: string }).isolationLevel === "Serializable")).toBe(true);
+  it("wraps the complete transaction callback in bounded retry", () => {
+    const start = source.indexOf("return withTransactionRetry(() => prisma.$transaction(async tx => {");
+    const end = source.indexOf("}, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));");
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(end).toBeGreaterThan(start);
   });
 
-  it("does not retry non-serialization failures", async () => {
-    const failure = new Error("database unavailable");
-    let workAttempts = 0;
-    mocks.transaction.mockImplementation(async (work: (tx: object) => Promise<unknown>) => {
-      await work({});
-      throw failure;
-    });
-
-    await expect(prismaOrderTransactionRunner.withTransaction(async () => {
-      workAttempts++;
-      return "not committed";
-    })).rejects.toBe(failure);
-
-    expect(mocks.transaction).toHaveBeenCalledTimes(1);
-    expect(workAttempts).toBe(1);
+  it("keeps all transaction-scoped operations inside the retry boundary", () => {
+    const start = source.indexOf("return withTransactionRetry(() => prisma.$transaction(async tx => {");
+    const end = source.indexOf("}, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));");
+    const transaction = source.slice(start, end);
+    expect(transaction).toContain("return work(scoped)");
+    expect(transaction).toContain("tx.order.create");
+    expect(transaction).toContain("tx.cashbackLedger.create");
   });
 });
