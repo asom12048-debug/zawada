@@ -35,7 +35,9 @@ describe("admin shop and product reports", () => {
   expect(sql).toContain(`SUM(o."finalPayableCod") FILTER (WHERE o."status" IN ('DELIVERED_PAID', 'DELIVERED_CREDIT'))`);
   expect(mocks.sql.mock.calls[1].slice(1)).toEqual(["a", "a", "", true, 26, 0]);
   await loadProductDemand({ category: "مشروبات", sort: "most" });
-  expect(mocks.sql.mock.calls[2][0].join("")).toContain('COALESCE(SUM');
+  const productSql = mocks.sql.mock.calls[2][0].join("");
+  expect(productSql).toContain('COALESCE(SUM');
+  expect(productSql).toContain(`o."status" NOT IN ('POSTPONED_CLOSED', 'CANCELLED')`);
   expect(mocks.sql.mock.calls[2].slice(1)).toEqual(["مشروبات", "مشروبات", "", false, 26, 0]);
  });
 });

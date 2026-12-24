@@ -46,7 +46,7 @@ export async function loadProductDemand(params: ShopDashboardParams, mode: "page
     SELECT p."id", p."name", p."category", p."sku", p."unitSize",
      COALESCE(SUM(i."quantity") FILTER (WHERE o."id" IS NOT NULL), 0::bigint) AS units, COUNT(DISTINCT o."id") AS orders
     FROM "Product" p LEFT JOIN "OrderItem" i ON i."productId" = p."id"
-    LEFT JOIN "Order" o ON o."id" = i."orderId" AND o."status" <> 'POSTPONED_CLOSED'
+    LEFT JOIN "Order" o ON o."id" = i."orderId" AND o."status" NOT IN ('POSTPONED_CLOSED', 'CANCELLED')
     WHERE p."isActive" AND (${filters.category} = '' OR p."category" = ${filters.category})
       AND strpos(lower(concat_ws(' ', p."name", p."sku")), lower(${filters.q})) > 0
     GROUP BY p."id"

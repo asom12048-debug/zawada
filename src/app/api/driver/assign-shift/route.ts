@@ -20,7 +20,6 @@ export async function POST(request: Request) {
     }
     const input = schema.parse(await request.json());
     const result = await withTransactionRetry(() => prisma.$transaction(async tx => {
-      if (!await lockEnabledDriver(tx, input.driverId)) throw new HttpError(400, "INVALID_DRIVER");
       const driver = { id: input.driverId };
 
       // A previous assignment may have committed while its HTTP response was lost.
@@ -49,6 +48,10 @@ export async function POST(request: Request) {
         if (!existingShift || existingShift.driverId !== driver.id) throw new HttpError(409, "ORDER_ASSIGNMENT_CONFLICT");
         return { shift: existingShift, replayed: true as const };
       }
+
+      // A replay is read-only and remains idempotent even if the driver was
+      // subsequently disabled. New assignments must pass the shared row lock.
+      if (!await lockEnabledDriver(tx, input.driverId)) throw new HttpError(400, "INVALID_DRIVER");
 
       const orders = await tx.order.findMany({
         where: { id: { in: input.orderIds }, status: "PENDING_PROCUREMENT", shiftId: null },
