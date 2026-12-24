@@ -14,8 +14,9 @@ export async function GET(request: Request) {
   try {
     const session = await requireRole(["DRIVER"]);
     const url = new URL(request.url);
-    const orderId = id.parse(url.searchParams.get("orderId"));
-    if ([...url.searchParams.keys()].some(key => key !== "orderId")) throw new HttpError(400, "VALIDATION_ERROR");
+    const orderIds = url.searchParams.getAll("orderId");
+    if (orderIds.length !== 1 || [...url.searchParams.keys()].some(key => key !== "orderId")) throw new HttpError(400, "VALIDATION_ERROR");
+    const orderId = id.parse(orderIds[0]);
     const order = await prisma.order.findFirst({ where: { id: orderId, status: "LOADED_ON_VEHICLE", shift: { driverId: session.user.id, status: "OPEN" } }, select: { id: true } });
     if (!order) throw new HttpError(404, "ORDER_NOT_ASSIGNED");
     const stop = await prisma.deliveryStop.findUnique({ where: { orderId }, select: { id: true } });
@@ -36,7 +37,10 @@ async function readBody(request: Request) {
       if (done) break;
       length += value.byteLength;
       if (length > 128_000) { await reader.cancel(); throw new HttpError(413, "DELIVERY_PROOF_TOO_LARGE"); }
-      text += decoder.decode(value, { stream: true });
+      try { text += decoder.decode(value, { stream: true }); } catch {
+        await reader.cancel().catch(() => undefined);
+        throw new HttpError(400, "VALIDATION_ERROR");
+      }
     }
     if (length === 0) throw new HttpError(400, "VALIDATION_ERROR");
     try { return JSON.parse(text + decoder.decode()) as unknown; } catch { throw new HttpError(400, "VALIDATION_ERROR"); }
