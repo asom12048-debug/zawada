@@ -535,7 +535,7 @@
   box-shadow: var(--zw-shadow);
 }
 
-.zawada-retailer .store-hero h2 {
+.zawada-retailer .store-hero :is(h1, h2) {
   margin: 5px 0 7px;
   color: #fff;
   font-size: clamp(21px, 2.6vw, 30px);
@@ -997,7 +997,7 @@
 }
 
 .zawada-retailer .catalog-empty h3,
-.zawada-retailer .catalog-error h2 {
+.zawada-retailer .catalog-error :is(h1, h2) {
   margin: 5px 0;
 }
 
@@ -1239,11 +1239,11 @@
   background: linear-gradient(120deg, var(--zw-green-deep), var(--zw-green));
 }
 
-.zawada-retailer .order-detail-hero :is(h2, p, small) {
+.zawada-retailer .order-detail-hero :is(h1, h2, p, small) {
   color: inherit;
 }
 
-.zawada-retailer .order-detail-hero h2 {
+.zawada-retailer .order-detail-hero :is(h1, h2) {
   margin: 8px 0 3px;
   font-size: 22px;
 }
@@ -1859,7 +1859,7 @@
     border-radius: 18px;
   }
 
-  .zawada-retailer .store-hero h2 {
+  .zawada-retailer .store-hero :is(h1, h2) {
     font-size: 21px;
   }
 

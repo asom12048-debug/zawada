@@ -4,7 +4,11 @@ import { useActionState } from "react";
 import { createSupplier } from "@/app/(admin)/admin/suppliers/actions";
 
 export function AdminSupplierForm() {
-  const [status, action, pending] = useActionState(createSupplier, "");
+  const [status, action, pending] = useActionState(async (state: string, data: FormData) => {
+    // A dropped connection used to replace the whole page with the error screen.
+    try { return await createSupplier(state, data); }
+    catch { return "تعذر الاتصال بالخادم. تحقق من دليل الموردين قبل إعادة المحاولة."; }
+  }, "");
   return (
     <form action={action} className="catalog-editor">
       <label>اسم المورد<input name="name" required minLength={2} maxLength={120} /></label>

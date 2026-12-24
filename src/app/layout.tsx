@@ -10,6 +10,7 @@ import "./zawada-brand.css";
 import "@/components/ui/actions.css";
 import "@/components/ui/forms-tables.css";
 import "./(auth)/login/hasad-login.css";
+import "./ux.css";
 
 const arabic = IBM_Plex_Sans_Arabic({ weight: ["400", "600", "700"], subsets: ["arabic", "latin"], display: "swap", variable: "--zawada-arabic", adjustFontFallback: false });
 

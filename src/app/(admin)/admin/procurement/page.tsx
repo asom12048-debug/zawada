@@ -19,7 +19,7 @@ export default async function ProcurementPage() {
   return (
     <div className="procurement-page">
       <section className="procurement-hero">
-        <div><p className="eyebrow">تجميع الطلب المبكر</p><h2>كشف مشتريات الصباح</h2><p>قائمة موحدة حسب المورد مبنية على الطلبات التي ما زالت بانتظار التجهيز، لتقليل التكرار وتسريع التواصل والاستلام.</p><AutoRefresh /></div>
+        <div><p className="eyebrow">تجميع الطلب المبكر</p><h1>كشف مشتريات الصباح</h1><p>قائمة موحدة حسب المورد مبنية على الطلبات التي ما زالت بانتظار التجهيز، لتقليل التكرار وتسريع التواصل والاستلام.</p><AutoRefresh /></div>
         <div className="procurement-totals"><div><span>الموردون</span><strong>{suppliers.length}</strong></div><div><span>الأصناف</span><strong>{uniqueProducts}</strong></div><div><span>الوحدات المطلوبة</span><strong>{totalQuantity}</strong></div></div>
       </section>
 

@@ -13,11 +13,30 @@ async function attachScreenshot(page:Page,testInfo:TestInfo,name:string){
 
 test.describe("visual regression matrix",()=>{
  test.skip(process.env.VISUAL_REGRESSION!=="1","Visual regression runs only in its dedicated workflow");
- test("catalog layout, Arabic font and responsive integrity",async({page},testInfo)=>{await mockCatalog(page);await page.goto("/catalog-e2e");await expect(page.getByText(product.name,{exact:true})).toBeVisible();await page.evaluate(()=>document.fonts.ready);const root=page.locator("body");await expect(root).toHaveCSS("direction","rtl");const family=await root.evaluate(element=>getComputedStyle(element).fontFamily);expect(family.toLowerCase()).toContain("plex");await assertNoPageOverflow(page);await attachScreenshot(page,testInfo,"catalog");});
+ test("catalog layout, Arabic font and responsive integrity",async({page},testInfo)=>{await mockCatalog(page);await page.goto("/catalog-e2e");await expect(page.getByRole("heading",{level:1,name:"جهّز طلبك"})).toBeVisible();await expect(page.getByText(product.name,{exact:true})).toBeVisible();await page.evaluate(()=>document.fonts.ready);const root=page.locator("body");await expect(root).toHaveCSS("direction","rtl");const family=await root.evaluate(element=>getComputedStyle(element).fontFamily);expect(family.toLowerCase()).toContain("plex");await assertNoPageOverflow(page);await attachScreenshot(page,testInfo,"catalog");});
+ test("storefront stays usable offline and recovers when the connection returns",async({page})=>{
+  let attempts=0;
+  await page.route("**/api/products",route=>route.fulfill({json:{ok:true,data:[product],requestId:"visual-products"}}));
+  await page.route("**/api/retailer/insights",route=>{
+   attempts+=1;
+   return attempts===1
+    ? route.abort("failed")
+    : route.fulfill({json:{ok:true,data:insights,requestId:"visual-insights-recovered"}});
+  });
+  await page.goto("/catalog-e2e");
+  await expect(page.locator(".inline-alert[role=\"alert\"]")).toContainText("تعذر تحميل بيانات المتجر");
+  await expect(page.getByRole("heading",{level:1,name:"جهّز طلبك"})).toBeVisible();
+  await expect(page.getByText(product.name,{exact:true})).toBeVisible();
+  await page.getByRole("button",{name:"إعادة المحاولة"}).click();
+  await expect(page.getByText(insights.message,{exact:true})).toBeVisible();
+  await expect(page.locator(".inline-alert[role=\"alert\"]")).toHaveCount(0);
+  await assertNoPageOverflow(page);
+ });
  test("shared shell, navigation and wide table containment",async({page},testInfo)=>{await page.goto("/shell-e2e");await expect(page.getByText("جلسة نشطة",{exact:true})).toBeVisible();await assertNoPageOverflow(page);const table=page.getByTestId("wide-table-region");await expect(table).toBeVisible();const dimensions=await table.evaluate(element=>({clientWidth:element.clientWidth,scrollWidth:element.scrollWidth,overflowX:getComputedStyle(element).overflowX}));expect(dimensions.overflowX).toBe("auto");if(testInfo.project.use.viewport&&testInfo.project.use.viewport.width<=780)expect(dimensions.scrollWidth).toBeGreaterThan(dimensions.clientWidth);await attachScreenshot(page,testInfo,"shell");});
  test("retailer shell and storefront layout",async({page},testInfo)=>{
   await mockCatalog(page);
   await page.goto("/catalog-e2e");
+  await expect(page.getByRole("heading",{level:1,name:"جهّز طلبك"})).toBeVisible();
   const mobileWidth=(page.viewportSize()?.width??1280)<=780;
   if(mobileWidth){
    await expect(page.getByRole("navigation",{name:"التنقل السريع"})).toBeVisible();
@@ -32,7 +51,7 @@ test.describe("visual regression matrix",()=>{
  for(const kind of ["admin","accounting","field"] as const){
   test(`${kind} workspace shell and navigation`,async({page},testInfo)=>{
    await page.goto(`/shell-e2e/operations?kind=${kind}`);
-   await expect(page.getByRole("heading",{name:"واجهة اختبار الجوال"})).toBeVisible();
+   await expect(page.getByRole("heading",{level:1,name:"واجهة اختبار الجوال"})).toBeVisible();
    const mobile=(page.viewportSize()?.width??1280)<=780;
    if(mobile){
     const menuToggle = kind === "admin"

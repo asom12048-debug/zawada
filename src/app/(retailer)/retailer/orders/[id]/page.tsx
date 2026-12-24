@@ -25,7 +25,7 @@ export default async function OrderDetails({params}:{params:Promise<{id:string}>
   return <div className="order-detail-page">
     <div className="detail-breadcrumb"><Link href="/retailer/orders">طلباتي</Link><span>/</span><span>طلب {order.id.slice(-8).toUpperCase()}</span></div>
     <section className="order-detail-hero">
-      <div><span className={`badge ${statusTone(order.status)}`}>{orderStatusLabel(order.status)}</span><h2>تفاصيل الطلب</h2><p>رقم الطلب: <b>{order.id.toUpperCase()}</b></p><small>أُنشئ {formatDate(order.createdAt)} · آخر تحديث {formatDate(order.updatedAt)}</small></div>
+      <div><span className={`badge ${statusTone(order.status)}`}>{orderStatusLabel(order.status)}</span><h1>تفاصيل الطلب</h1><p>رقم الطلب: <b>{order.id.toUpperCase()}</b></p><small>أُنشئ {formatDate(order.createdAt)} · آخر تحديث {formatDate(order.updatedAt)}</small></div>
       <div className="detail-total"><span>المبلغ المطلوب عند التسليم</span><strong>{nis(order.finalPayableCod)}</strong><small>{order.items.length} أصناف</small></div>
     </section>
 

@@ -23,7 +23,7 @@ export default async function AdminDashboard() {
   return (
     <div className="admin-dashboard">
       <section className="admin-hero">
-        <div><p className="eyebrow">مركز القيادة</p><h2>صورة تشغيلية موحدة لاتخاذ القرار</h2><p>راقب الطلبات والورديات والنقد والتنبيهات من مصدر البيانات التشغيلي نفسه، ثم انتقل مباشرة إلى مساحة المعالجة.</p></div>
+        <div><p className="eyebrow">مركز القيادة</p><h1>صورة تشغيلية موحدة لاتخاذ القرار</h1><p>راقب الطلبات والورديات والنقد والتنبيهات من مصدر البيانات التشغيلي نفسه، ثم انتقل مباشرة إلى مساحة المعالجة.</p></div>
         <div className="admin-hero-actions"><Link className="btn btn-primary" href="/admin/shifts">مراجعة الحيازة</Link><Link className="btn btn-secondary" href="/admin/procurement">متابعة المشتريات</Link><AutoRefresh label="تحديث البيانات" /></div>
       </section>
 
