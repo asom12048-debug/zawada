@@ -28,8 +28,8 @@ try {
     [orderId, deliveredAt],
   );
   await client.query(
-    'UPDATE "DriverShift" SET "totalCollectedCash" = "totalCollectedCash" + $2, "currentCashInHand" = "currentCashInHand" + $2, "updatedAt" = $3 WHERE "id" = $1',
-    [order.rows[0].shiftId, amount, deliveredAt],
+    'UPDATE "DriverShift" SET "totalCollectedCash" = "totalCollectedCash" + $2, "currentCashInHand" = "currentCashInHand" + $2 WHERE "id" = $1',
+    [order.rows[0].shiftId, amount],
   );
   await client.query(
     'INSERT INTO "CashTransaction" ("id", "shiftId", "type", "amount", "idempotencyKey", "notes", "createdAt") VALUES ($1,$2,\'DELIVERY_COLLECTION\',$3,$4,$5,$6)',
