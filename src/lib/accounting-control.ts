@@ -1,4 +1,4 @@
-import { requireRole } from "@/lib/authorize";
+import { accountantStoreScope } from "@/lib/accountant-store-access";
 import { financePage, financePeriod, FINANCE_EXPORT_LIMIT } from "@/lib/accounting-report";
 import { prisma } from "@/lib/prisma";
 
@@ -13,7 +13,7 @@ export function controlFilters(params: ControlParams) {
 type BalanceRow = { id: string; shop: string; orders: bigint; remaining: string; recent: string; middle: string; older: string; oldest: string };
 type ReceiptRow = { id: string; orderId: string; shop: string; amount: string; method: string; reference: string; actor: string; createdAt: Date };
 export async function loadAccountingControl(params: ControlParams, mode: "screen" | "export" = "screen", now = new Date()) {
- await requireRole(["ADMIN", "ACCOUNTANT"]);
+ const scope = await accountantStoreScope();
  const filters = controlFilters(params);
  const limit = mode === "export" ? FINANCE_EXPORT_LIMIT : 25;
  const offset = mode === "export" ? 0 : (filters.page - 1) * limit;
@@ -25,6 +25,7 @@ export async function loadAccountingControl(params: ControlParams, mode: "screen
    JOIN "RetailerStore" s ON s."id" = o."retailerId" JOIN "User" u ON u."id" = p."recordedById"
    WHERE p."createdAt" >= ${start} AND p."createdAt" < ${now}
      AND (${filters.method} = '' OR p."method" = ${filters.method})
+     AND (${scope.isAdmin}::boolean OR o."retailerId" = ANY(${scope.retailerStoreIds}::text[]))
      AND strpos(lower(concat_ws(' ', s."shopName", p."orderId", p."reference")), lower(${filters.q})) > 0
    ORDER BY p."createdAt" DESC, p."id" DESC LIMIT ${limit + 1}::int OFFSET ${offset}::int`;
   return { view: "receipts" as const, filters, rows: rows.slice(0, limit), hasNext: rows.length > limit };
@@ -34,7 +35,9 @@ export async function loadAccountingControl(params: ControlParams, mode: "screen
    SELECT "retailerId", shop, remaining,
     GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (${now}::timestamptz - "deliveredAt"::timestamptz)) / 86400)) AS age
    FROM "AccountingReceivable"
-   WHERE eligible AND remaining > 0 AND strpos(lower(shop), lower(${filters.q})) > 0
+   WHERE eligible AND remaining > 0
+     AND (${scope.isAdmin}::boolean OR "retailerId" = ANY(${scope.retailerStoreIds}::text[]))
+     AND strpos(lower(shop), lower(${filters.q})) > 0
   ) SELECT "retailerId" AS id, shop, COUNT(*) AS orders, SUM(remaining)::text AS remaining,
     COALESCE(SUM(remaining) FILTER (WHERE age <= 30), 0)::text AS recent,
     COALESCE(SUM(remaining) FILTER (WHERE age BETWEEN 31 AND 60), 0)::text AS middle,
