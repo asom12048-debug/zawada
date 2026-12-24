@@ -35,7 +35,7 @@ describeDb("atomic stock balance increment with nullable lots / PostgreSQL", () 
     });
 
     try {
-      const run = async (lotId: string | null, count: number, bucket: "AVAILABLE" | "RESERVED") => {
+      const run = async (lotId: string | null, count: number, bucket: "AVAILABLE" | "RESERVED" | "PICKED") => {
         const results = await Promise.all(Array.from({ length: count }, () =>
           withTransactionRetry(
             () => db!.$transaction(
@@ -65,8 +65,8 @@ describeDb("atomic stock balance increment with nullable lots / PostgreSQL", () 
       };
 
       await run(null, 2, "AVAILABLE");
-      await run(null, 10, "AVAILABLE");
-      await run(null, 20, "AVAILABLE");
+      await run(null, 10, "RESERVED");
+      await run(null, 20, "PICKED");
     } finally {
       await db!.stockBalance.deleteMany({ where: { warehouseId: warehouse.id } });
       await db!.warehouseLocation.deleteMany({ where: { warehouseId: warehouse.id } });
