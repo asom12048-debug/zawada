@@ -29,7 +29,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("proof policy in shared delivery transaction", () => {
   it.each(["CREDIT", "BANK_TRANSFER"] as const)("rejects unsupported %s payment before opening a delivery transaction", async paymentMethod => {
-    await expect(confirmOrderDelivery({ ...input(), paymentMethod: paymentMethod as "CASH" })).rejects.toMatchObject({ status: 400, message: "CASH_ONLY_DELIVERY" });
+    await expect(confirmOrderDelivery({ ...input(), paymentMethod: paymentMethod as unknown as "CASH" })).rejects.toMatchObject({ status: 400, message: "CASH_ONLY_DELIVERY" });
     expect(m.order).not.toHaveBeenCalled();
     expect(m.saveStock).not.toHaveBeenCalled();
     expect(m.saveOrder).not.toHaveBeenCalled();
