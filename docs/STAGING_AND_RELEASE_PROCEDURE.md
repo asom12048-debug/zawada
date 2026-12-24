@@ -10,11 +10,11 @@
 
 ## Staging
 
-1. اختر commit مدمجًا في `main` وimage digest غير قابل للتغيير.
+1. اختر commit مدمجًا في `main` وrelease artifact checksum ثابت.
 2. احقن `AUTH_SECRET` و`DATABASE_URL` و`MIGRATION_DATABASE_URL` من secret manager. تأكد أن العنوانين يخصان قاعدة staging المعزولة وأن دور التشغيل منفصل عن دور الترحيل وأن TLS يتحقق من hostname.
 3. مرّر `REQUIRE_DRIVER_DELIVERY_PROOF` و`DELIVERY_SIGNATURE_WAREHOUSE_GRANTS` من إعدادات staging نفسها التي ستُمرّر للتطبيق، وليس من قيم بديلة للفحص. استخدم artifact الترحيل المطابق للالتزام، مع اعتماديات lockfile المثبتة بما فيها `tsx`.
 4. نفّذ `DEPLOY_TARGET=staging bash scripts/deploy-staging.sh` بدل استدعاء سكربت الإنتاج مباشرة. هذه نقطة دخول الترحيلات لـstaging: تتحقق أولًا من إعدادات التوقيع وتوقف التنفيذ عند الفشل، ثم تستدعي سلسلة التحقق والترحيل الحالية. لا تعتبر علامة `DEPLOY_TARGET` إثباتًا لهوية قاعدة البيانات.
-5. بعد نجاح الخطوة السابقة، انشر image digest نفسه إلى staging دون إعادة بناء عبر منصة النشر المعتمدة.
+5. بعد نجاح الخطوة السابقة، انشر حزمة الإصدار نفسها إلى staging دون إعادة بناء عبر منصة النشر المعتمدة.
 6. انتظر نجاح liveness ثم readiness.
 7. نفّذ رحلات الأدوار الحرجة ومصفوفة [تنزيل التوقيع](staging-signature-download-matrix.md) عبر الوكيل الفعلي، وسجل الأدلة في `docs/LAUNCH_EVIDENCE_PACK.md`.
 8. نفّذ اختبار الحمل وتمرين rollback وrestore drill في بيئات معزولة.
@@ -23,9 +23,9 @@
 
 1. عقد مراجعة GO/NO-GO باستخدام حزمة الأدلة.
 2. أكد نجاح جميع required checks على commit الإصدار.
-3. أكد أن staging يستخدم image digest نفسه.
+3. أكد أن staging يستخدم حزمة الإصدار نفسها.
 4. شغل preflight ثم migrations بدور migrations فقط.
-5. انشر image digest دون إعادة بناء.
+5. انشر حزمة الإصدار دون إعادة بناء.
 6. انتظر readiness قبل تحويل الحركة.
 7. نفذ smoke tests غير مدمرة.
 8. راقب الأخطاء والكمون وقاعدة البيانات والمصادقة والعمليات المالية.
@@ -46,6 +46,6 @@
 ## التراجع
 
 - أوقف ترقية الحركة.
-- أعد image digest السابق فقط عندما تكون migrations متوافقة خلفيًا.
+- أعد مجلد الإصدار السابق فقط عندما تكون migrations متوافقة خلفيًا.
 - استخدم forward-fix migration أو restore procedure معتمد عند الحاجة.
 - احتفظ بالسجلات والمخرجات للتحليل اللاحق.
