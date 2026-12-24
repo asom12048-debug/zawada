@@ -10,11 +10,15 @@ type Purpose = "register" | "reset";
 const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 const invalid = { ok: false as const, message: "تعذّر تأكيد الكود. تأكد منه أو اطلب كودًا جديدًا." };
 const recoveryDisabled = { ok: false as const, message: "استعادة كلمة المرور عبر الرسائل متوقفة. تواصل مع الإدارة." };
+const registrationDisabled = { ok: false as const, message: "التسجيل الذاتي غير متاح حاليًا. تواصل مع الإدارة أو مندوب مخوّل." };
+const selfServiceRegistrationEnabled = () => process.env.RETAILER_SELF_REGISTRATION_ENABLED === "true";
 const blocked = new Error("verification rate capped");
 export async function requestRetailerCode(purpose: Purpose, input: string) {
   // Deny before database access or external SMS provider calls, including direct Server Action invocation.
   if (purpose === "reset") return recoveryDisabled;
   if (purpose !== "register" || typeof input !== "string" || input.length > 40) return { ok: false as const, message: "تحقق من رقم الهاتف." };
+  // Explicit opt-in is required; configuring an SMS provider must never silently open public signup.
+  if (!selfServiceRegistrationEnabled()) return registrationDisabled;
   const phone = normalizeRetailerPhone(input);
   if (!phone) return { ok: false as const, message: "أدخل رقم جوال فلسطيني بصيغة 059 أو 056 أو +970." };
   if (!retailerSmsReady("register")) return { ok: false as const, message: "خدمة الرسائل غير مفعّلة حاليًا." };
@@ -51,6 +55,8 @@ async function approved(phone: string, token: string, rawCode: string) {
 }
 
 export async function registerRetailer(input: unknown, phoneInput: string, token: string, code: string) {
+  // Enforce the same closed-by-default policy on direct Server Action invocation.
+  if (!selfServiceRegistrationEnabled()) return registrationDisabled;
   if (!retailerSmsReady("register")) return { ok: false as const, message: "التسجيل عبر الرسائل غير متاح حاليًا. تواصل مع الإدارة أو مندوب مخوّل." };
   const parsed = retailerRegistration.safeParse(input);
   const phone = typeof phoneInput === "string" && phoneInput.length <= 40 ? normalizeRetailerPhone(phoneInput) : null;
