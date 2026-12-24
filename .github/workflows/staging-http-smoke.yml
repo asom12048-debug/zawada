@@ -1,0 +1,30 @@
+name: staging-http-smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  staging-http:
+    name: Staging HTTP smoke (read-only)
+    runs-on: ubuntu-24.04
+    environment: staging
+    timeout-minutes: 10
+    env:
+      STAGING_URL: ${{ vars.STAGING_URL }}
+      PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify staging origin configured
+        run: |
+          if [ -z "$STAGING_URL" ] || [ -z "$PRODUCTION_URL" ]; then
+            echo 'Configure STAGING_URL and PRODUCTION_URL as staging environment variables.' >&2
+            exit 1
+          fi
+      - name: Read-only HTTP smoke
+        run: node scripts/staging-http-smoke.mjs
