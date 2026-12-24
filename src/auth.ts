@@ -37,6 +37,7 @@ export async function authorizeCredentials(raw: unknown) {
 }
 
 export const authOptions: NextAuthOptions = {
+  secret: process.env.AUTH_SECRET,
   pages: { signIn: "/login" },
   session: { strategy: "jwt" },
   callbacks: {

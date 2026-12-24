@@ -2,9 +2,10 @@ import { Client } from "pg";
 import { readdir, readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { resolveMigrationDatabaseUrl } from "./database-env.mjs";
 
-const connectionString = process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
-if (!connectionString) throw new Error("MIGRATION_DATABASE_URL or DATABASE_URL is required");
+const connectionString = resolveMigrationDatabaseUrl();
+if (!connectionString) throw new Error("ZAWADA_MIGRATION_DATABASE_URL is required, or use a local _test/_demo database in CI/development.");
 
 const root = path.join(process.cwd(), "prisma", "migrations");
 const entries = (await readdir(root, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();

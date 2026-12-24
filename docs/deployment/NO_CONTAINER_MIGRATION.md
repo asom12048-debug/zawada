@@ -4,7 +4,7 @@ Zawada uses native Node.js/Next.js and PostgreSQL. The repository's former conta
 
 ## Local prerequisites
 
-- Install the Node.js version required by the project, npm, and PostgreSQL. Redis integration tests additionally require an isolated Redis service or compatible test endpoint.
+- Install the Node.js version required by the project, npm, and PostgreSQL. Distributed rate-limit integration tests require an isolated Redis-compatible test service or compatible test endpoint; no production vendor account is bundled.
 - Create a dedicated PostgreSQL database ending in `_test`, for example `jit_fmcg_test`, with test-only credentials. Never use a production URL for tests.
 - Configure `DATABASE_URL` for that isolated database, keep secrets out of Git, and run `npm ci` and `npm run db:generate`.
 - Start PostgreSQL using the operating system's service manager and verify it with `pg_isready`. Local test wrappers expect a running database; they do not provision one.

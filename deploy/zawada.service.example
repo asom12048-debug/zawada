@@ -1,0 +1,34 @@
+[Unit]
+Description=Zawada Next.js application
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=zawada
+Group=zawada
+WorkingDirectory=/opt/zawada/current
+EnvironmentFile=/etc/zawada/staging.env
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=HOSTNAME=127.0.0.1
+ExecStart=/usr/bin/npm run start
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGTERM
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ReadWritePaths=/opt/zawada/current/.next/cache
+
+[Install]
+WantedBy=multi-user.target

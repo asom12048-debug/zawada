@@ -3,12 +3,12 @@ import { PrismaClient } from "../src/generated/prisma/client";
 import { hash } from "bcryptjs";
 
 // One-time, operator-run bootstrap. Never call this from a web route or a deployment hook.
-const url = process.env.DATABASE_URL;
+const url = process.env.ZAWADA_DATABASE_URL;
 const email = process.env.BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase();
 const name = process.env.BOOTSTRAP_ADMIN_NAME?.trim();
 const password = process.env.BOOTSTRAP_ADMIN_PASSWORD;
 if (process.env.CONFIRM_ADMIN_BOOTSTRAP !== "YES") throw new Error("Explicit bootstrap confirmation required");
-if (!url || (!url.startsWith("postgresql://") && !url.startsWith("postgres://"))) throw new Error("PostgreSQL DATABASE_URL required");
+if (!url || (!url.startsWith("postgresql://") && !url.startsWith("postgres://"))) throw new Error("PostgreSQL ZAWADA_DATABASE_URL required");
 if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new Error("Valid admin email required");
 if (!name || name.length > 100) throw new Error("Valid admin name required");
 if (!password || password.length < 16 || password.length > 128) throw new Error("Admin password must contain 16-128 characters");

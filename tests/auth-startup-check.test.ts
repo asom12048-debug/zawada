@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import { assertAuthSecretConfigured } from "../src/lib/auth-startup-check";
 
 describe("authentication startup preflight", () => {
-  it("fails closed when neither secret is configured", () => {
-    expect(() => assertAuthSecretConfigured({})).toThrow(/set AUTH_SECRET/);
-    expect(() => assertAuthSecretConfigured({ AUTH_SECRET: "  ", NEXTAUTH_SECRET: "" })).toThrow(/set AUTH_SECRET/);
+  it("fails closed when the new application secret is absent", () => {
+    expect(() => assertAuthSecretConfigured({})).toThrow(/set a new AUTH_SECRET/);
+    expect(() => assertAuthSecretConfigured({ AUTH_SECRET: "  " })).toThrow(/set a new AUTH_SECRET/);
   });
 
-  it("accepts the existing supported secret aliases", () => {
+  it("accepts only AUTH_SECRET and ignores the legacy NextAuth alias", () => {
     expect(() => assertAuthSecretConfigured({ AUTH_SECRET: "test-only-value" })).not.toThrow();
-    expect(() => assertAuthSecretConfigured({ NEXTAUTH_SECRET: "test-only-value" })).not.toThrow();
+    expect(() => assertAuthSecretConfigured({ NEXTAUTH_SECRET: "old-secret" } as NodeJS.ProcessEnv)).toThrow(/set a new AUTH_SECRET/);
   });
 
   it("never includes configured secret values in errors", () => {

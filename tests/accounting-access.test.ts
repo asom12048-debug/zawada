@@ -12,7 +12,7 @@ const check = async (path: string, role?: string) => {
 };
 const liveRole = (role: string) => mocks.fetch.mockResolvedValueOnce(Response.json({ role, passwordChangeRequired: false }));
 beforeEach(() => {
-  vi.stubEnv("NEXTAUTH_SECRET", "test-only-nextauth-secret");
+  vi.stubEnv("AUTH_SECRET", "test-only-nextauth-secret");
   mocks.getToken.mockReset(); mocks.fetch.mockReset();
   vi.stubGlobal("fetch", mocks.fetch);
   mocks.fetch.mockImplementation(async () => Response.json({ role: "ADMIN", passwordChangeRequired: false }));

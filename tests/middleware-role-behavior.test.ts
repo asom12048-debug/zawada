@@ -13,7 +13,7 @@ async function request(path: string, jwtRole: Role | null, databaseRole: Role = 
   return middleware(new NextRequest(testRequest(path).url));
 }
 beforeEach(() => {
-  vi.stubEnv("NEXTAUTH_SECRET", "test-only-secret");
+  vi.stubEnv("AUTH_SECRET", "test-only-secret");
   mocks.getToken.mockReset(); mocks.fetch.mockReset();
   vi.stubGlobal("fetch", mocks.fetch);
 });

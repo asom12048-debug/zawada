@@ -1,8 +1,8 @@
-name: Redis rate limiter integration
+name: Distributed rate limiter integration
 on:
   pull_request:
     paths:
-      - 'src/lib/redis-rate-limit.mjs'
+      - 'src/lib/distributed-rate-limit.mjs'
       - 'src/middleware.ts'
       - 'tests/integration/redis-rate-limit-real.test.mjs'
       - '.github/workflows/redis-rate-limit-integration.yml'
@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 jobs:
-  redis-integration:
+  distributed-rate-limit-integration:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -27,9 +27,9 @@ jobs:
             if redis-cli -h 127.0.0.1 -p 6379 ping | grep -qx PONG; then exit 0; fi
             sleep 2
           done
-          echo 'Redis service unavailable' >&2
+          echo 'Redis-compatible test service unavailable' >&2
           exit 1
-      - name: Test atomic Lua against real Redis
+      - name: Test atomic Lua contract against isolated Redis-compatible service
         env:
           RUN_REDIS_INTEGRATION: 'true'
         run: node --test tests/integration/redis-rate-limit-real.test.mjs

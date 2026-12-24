@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { LIMIT_SCRIPT } from '../../src/lib/redis-rate-limit.mjs';
+import { LIMIT_SCRIPT } from '../../src/lib/distributed-rate-limit.mjs';
 const host = process.env.REDIS_TEST_HOST ?? '127.0.0.1';
 const port = process.env.REDIS_TEST_PORT ?? '6379';
 function redis(...args) {

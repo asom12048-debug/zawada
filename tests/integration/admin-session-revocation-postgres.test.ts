@@ -14,7 +14,7 @@ describeDb("real PostgreSQL session revocation through session-state HTTP handle
     const { prisma } = await import("@/lib/prisma");
     const { GET } = await import("../../src/app/api/internal/session-state/route");
     const secret = "isolated-postgres-session-revocation-secret";
-    vi.stubEnv("NEXTAUTH_SECRET", secret);
+    vi.stubEnv("AUTH_SECRET", secret);
     vi.stubEnv("AUTH_SECRET", secret);
     const oldHash = await hash(randomUUID(), 4);
     const nextHash = await hash(randomUUID(), 4);

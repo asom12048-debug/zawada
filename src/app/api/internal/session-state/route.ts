@@ -8,8 +8,8 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const requestId = crypto.randomUUID();
   const headers = { "cache-control": "private, no-store", "x-content-type-options": "nosniff", "x-request-id": requestId };
-  const credentialSecret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
-  const jwtSecret = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET;
+  const credentialSecret = process.env.AUTH_SECRET;
+  const jwtSecret = process.env.AUTH_SECRET;
   if (!credentialSecret || !jwtSecret) return new NextResponse(null, { status: 503, headers });
   try {
     const token = await getToken({ req: request, secret: jwtSecret });

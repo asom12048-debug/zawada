@@ -7,9 +7,9 @@ function run(command, args) {
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
-const raw = process.env.DATABASE_URL;
+const raw = process.env.ZAWADA_DATABASE_URL;
 if (!raw) {
-  console.error('DATABASE_URL is missing. Configure a dedicated local database first.');
+  console.error('ZAWADA_DATABASE_URL is missing. Configure a dedicated local database first.');
   process.exit(2);
 }
 if (process.env.ALLOW_DEMO_SEED !== 'true' || !process.env.DEMO_SEED_PASSWORD) {

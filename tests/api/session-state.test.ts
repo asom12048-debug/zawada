@@ -12,7 +12,7 @@ const secret = "test-only-secret-for-session-revalidation";
 const request = () => new NextRequest(testRequest("/api/internal/session-state"));
 
 beforeEach(() => {
-  vi.stubEnv("NEXTAUTH_SECRET", secret);
+  vi.stubEnv("AUTH_SECRET", secret);
   vi.stubEnv("AUTH_SECRET", secret);
   mocks.getToken.mockReset();
   mocks.findUnique.mockReset();

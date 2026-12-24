@@ -1,8 +1,8 @@
-type AuthEnvironment = Pick<NodeJS.ProcessEnv, "AUTH_SECRET" | "NEXTAUTH_SECRET">;
+type AuthEnvironment = Pick<NodeJS.ProcessEnv, "AUTH_SECRET">;
 
-/** Match the existing NextAuth and middleware secret fallback without exposing secrets. */
+/** Require the new application-owned secret; the legacy NEXTAUTH_SECRET alias is ignored. */
 export function assertAuthSecretConfigured(env: AuthEnvironment): void {
-  if (!env.NEXTAUTH_SECRET?.trim() && !env.AUTH_SECRET?.trim()) {
-    throw new Error("Authentication configuration error: set AUTH_SECRET (or NEXTAUTH_SECRET) in the server runtime environment.");
+  if (!env.AUTH_SECRET?.trim()) {
+    throw new Error("Authentication configuration error: set a new AUTH_SECRET in the server runtime environment.");
   }
 }

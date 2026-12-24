@@ -37,8 +37,8 @@
 
 - الإصدار:
 - Git commit:
-- Image repository:
-- Immutable image digest:
+- Native release artifact location:
+- Immutable release artifact checksum:
 - Staging URL:
 - Production URL:
 - نافذة الإطلاق:
@@ -56,7 +56,7 @@
 | INF-02 | Secrets | الأسرار محفوظة في secret manager | production | غير مثبت |  |  |  |  |
 | INF-03 | Database | فصل runtime وmigration roles | staging/production | غير مثبت |  |  |  |  |
 | INF-04 | Database | TLS موثوق مع hostname verification | staging/production | غير مثبت |  |  |  |  |
-| INF-05 | Delivery | staging يستخدم image digest المرشح | staging | غير مثبت |  |  |  |  |
+| INF-05 | Delivery | staging يستخدم release artifact checksum المرشح | staging | غير مثبت |  |  |  |  |
 | INF-06 | Journeys | رحلات الأدوار الحرجة ناجحة | staging | غير مثبت |  |  |  |  |
 | INF-07 | Security | distributed rate limiting فعال | staging/production | غير مثبت |  |  |  |  |
 | INF-08 | Observability | logs وmetrics وalerts فعالة | production | غير مثبت |  |  |  |  |
@@ -91,8 +91,8 @@
 - المزود والخدمة:
 - البيئة:
 - [ ] `AUTH_SECRET` موجود.
-- [ ] `DATABASE_URL` موجود.
-- [ ] `MIGRATION_DATABASE_URL` موجود ومتاح لعملية النشر فقط.
+- [ ] `ZAWADA_DATABASE_URL` موجود.
+- [ ] `ZAWADA_MIGRATION_DATABASE_URL` موجود ومتاح لعملية النشر فقط.
 - [ ] لا تظهر قيم الأسرار في الدليل.
 - [ ] توجد سياسة تدوير أو تاريخ مراجعة.
 - رابط صفحة الإعداد بعد حجب القيم:
@@ -132,7 +132,7 @@
 ## INF-05: تطابق صورة staging والإنتاج
 
 - Git commit:
-- image tag:
+- release artifact identifier:
 - immutable digest:
 - staging deployment ID:
 - رابط نشر staging:
@@ -293,7 +293,7 @@
 - القرار: `غير محدد`
 - وقت القرار UTC:
 - Git commit:
-- Image digest:
+- Release artifact checksum:
 - الأدلة المرفوضة أو الناقصة:
 - المخاطر المقبولة:
 - شروط المتابعة بعد الإطلاق:
@@ -310,7 +310,7 @@
 - وقت الإطلاق UTC:
 - deployment ID:
 - commit:
-- image digest:
+- release artifact checksum:
 - migration result:
 - readiness result:
 - smoke test result:

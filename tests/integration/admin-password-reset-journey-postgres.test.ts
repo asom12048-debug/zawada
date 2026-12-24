@@ -19,7 +19,7 @@ describeDb("ADMIN reset -> revoked session -> temporary credential -> mandatory 
     const { POST: rotate } = await import("../../src/app/api/account/change-password/route");
     const { GET: sessionState } = await import("../../src/app/api/internal/session-state/route");
     const secret = "isolated-admin-reset-journey-secret";
-    vi.stubEnv("NEXTAUTH_SECRET", secret);
+    vi.stubEnv("AUTH_SECRET", secret);
     vi.stubEnv("AUTH_SECRET", secret);
     const admin = await prisma.user.create({ data: { email: `${randomUUID()}@example.test`, name: "Reset admin fixture", role: "ADMIN", passwordHash: await hash(randomUUID(), 4) } });
     const oldPassword = "Previous-Password-123!";

@@ -18,25 +18,25 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_DB: jit_preflight
-          POSTGRES_USER: jit_migrator
+          POSTGRES_DB: zawada_preflight
+          POSTGRES_USER: zawada_migrator
           POSTGRES_PASSWORD: local-ci-only
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U jit_migrator -d jit_preflight"
+          --health-cmd "pg_isready -U zawada_migrator -d zawada_preflight"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgresql://jit_app:local-ci-only@localhost:5432/jit_preflight?sslmode=disable
-      MIGRATION_DATABASE_URL: postgresql://jit_migrator:local-ci-only@localhost:5432/jit_preflight?sslmode=disable
+      ZAWADA_DATABASE_URL: postgresql://zawada_app:local-ci-only@localhost:5432/zawada_preflight?sslmode=disable
+      ZAWADA_MIGRATION_DATABASE_URL: postgresql://zawada_migrator:local-ci-only@localhost:5432/zawada_preflight?sslmode=disable
       AUTH_SECRET: ci-production-readiness-secret-with-adequate-length
       AUTH_TRUST_HOST: "true"
-      REDIS_RATE_LIMIT_ENABLED: "true"
+      DISTRIBUTED_RATE_LIMIT_ENABLED: "true"
       RATE_LIMIT_TRUSTED_PROXY: "true"
-      UPSTASH_REDIS_REST_URL: "https://redis-ci.example.test"
-      UPSTASH_REDIS_REST_TOKEN: "ci-only-redis-token"
+      DISTRIBUTED_RATE_LIMIT_REST_URL: "https://rate-limit-ci.example.test"
+      DISTRIBUTED_RATE_LIMIT_REST_TOKEN: "ci-only-redis-token"
       ALLOW_INSECURE_DATABASE: "true"
     steps:
       - uses: actions/checkout@v7
@@ -54,8 +54,6 @@ jobs:
       - name: Read-only migration preflight before deploy
         run: node scripts/migration-preflight.mjs
       - name: Apply migrations with migration-only credentials
-        env:
-          DATABASE_URL: ${{ env.MIGRATION_DATABASE_URL }}
         run: npm run db:deploy
       - name: Grant runtime-only database privileges
         run: node scripts/ci-provision-runtime-role.mjs grant
