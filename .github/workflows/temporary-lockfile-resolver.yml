@@ -1,0 +1,27 @@
+name: temporary lockfile resolver
+
+on:
+  pull_request:
+    paths:
+      - "package.json"
+      - ".github/workflows/temporary-lockfile-resolver.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  resolve-lockfile:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Resolve package-lock using npm 10 and Node 22
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - uses: actions/upload-artifact@v4
+        with:
+          name: resolved-package-lock
+          path: package-lock.json
+          if-no-files-found: error
