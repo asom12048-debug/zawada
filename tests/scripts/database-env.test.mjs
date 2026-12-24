@@ -59,3 +59,32 @@ test("non-production Prisma CLI prefers the new migration or runtime URL", async
     ZAWADA_MIGRATION_DATABASE_URL: "postgresql://new-migrator.example/zawada_demo",
   }), "postgresql://new-migrator.example/zawada_demo");
 });
+
+
+test("non-production Prisma CLI never falls back to remote legacy database URLs", async () => {
+  const { resolvePrismaConfigDatabaseUrl } = await import("../../scripts/database-env.mjs");
+  assert.equal(resolvePrismaConfigDatabaseUrl({
+    NODE_ENV: "development",
+    DATABASE_URL: "postgresql://old.example/old",
+    MIGRATION_DATABASE_URL: "postgresql://old.example/old",
+  }), undefined);
+  assert.equal(resolvePrismaConfigDatabaseUrl({
+    NODE_ENV: "development",
+    DATABASE_URL: "postgresql://localhost/zawada_demo",
+  }), "postgresql://localhost/zawada_demo");
+});
+
+test("production build may use the new runtime URL but never a legacy alias", async () => {
+  const { resolvePrismaConfigDatabaseUrl } = await import("../../scripts/database-env.mjs");
+  assert.equal(resolvePrismaConfigDatabaseUrl({
+    NODE_ENV: "production",
+    NEXT_PHASE: "phase-production-build",
+    ZAWADA_DATABASE_URL: "postgresql://new.example/zawada",
+    DATABASE_URL: "postgresql://old.example/old",
+  }), "postgresql://new.example/zawada");
+  assert.equal(resolvePrismaConfigDatabaseUrl({
+    NODE_ENV: "production",
+    NEXT_PHASE: "phase-production-build",
+    DATABASE_URL: "postgresql://old.example/old",
+  }), undefined);
+});
