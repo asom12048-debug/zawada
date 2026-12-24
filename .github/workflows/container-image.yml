@@ -1,0 +1,105 @@
+name: container-image
+
+on:
+  pull_request:
+    paths:
+      - "Dockerfile"
+      - ".dockerignore"
+      - "deploy/staging.compose.yml"
+      - "scripts/staging-smoke.sh"
+      - "scripts/validate-staging-url.mjs"
+      - ".github/workflows/container-image.yml"
+      - "src/**"
+      - "prisma/**"
+      - "package.json"
+      - "package-lock.json"
+  push:
+    branches: [main]
+    paths:
+      - "Dockerfile"
+      - ".dockerignore"
+      - "deploy/staging.compose.yml"
+      - "scripts/staging-smoke.sh"
+      - "scripts/validate-staging-url.mjs"
+      - ".github/workflows/container-image.yml"
+      - "src/**"
+      - "prisma/**"
+      - "package.json"
+      - "package-lock.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  container-build-and-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: zawada_container_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d zawada_container_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Validate staging URL policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(node scripts/validate-staging-url.mjs https://staging.example.test)" = "https://staging.example.test"
+          if node scripts/validate-staging-url.mjs http://staging.example.test; then
+            echo "HTTP staging URL was unexpectedly accepted" >&2
+            exit 1
+          fi
+          if node scripts/validate-staging-url.mjs https://user:secret@staging.example.test; then
+            echo "Credential-bearing staging URL was unexpectedly accepted" >&2
+            exit 1
+          fi
+          bash -n scripts/staging-smoke.sh
+      - name: Build production container
+        run: docker build --pull -t zawada-container-ci:${GITHUB_SHA} .
+      - name: Run container as non-root with read-only filesystem
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="zawada-container-ci:${GITHUB_SHA}"
+          user="$(docker image inspect "$image" --format '{{.Config.User}}')"
+          test "$user" = "1000:1000"
+          cleanup() {
+            docker logs zawada-container-ci || true
+            docker rm -f zawada-container-ci >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          docker run -d --name zawada-container-ci --network host \
+            --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+            --tmpfs /app/.next/cache:rw,noexec,nosuid,uid=1000,gid=1000,mode=0750,size=128m \
+            --pids-limit 256 --cap-drop ALL --security-opt no-new-privileges \
+            -e NODE_ENV=production -e PORT=3000 -e HOSTNAME=0.0.0.0 \
+            -e DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5432/zawada_container_test?schema=public" \
+            -e AUTH_SECRET="ci-only-container-secret-12345678901234567890" \
+            -e AUTH_TRUST_HOST=true -e REDIS_RATE_LIMIT_ENABLED=false \
+            -e RATE_LIMIT_TRUSTED_PROXY=false "$image"
+          ready=0
+          for attempt in $(seq 1 45); do
+            if curl --fail --silent --show-error http://127.0.0.1:3000/api/health?mode=live >/tmp/zawada-live.json; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [[ "$ready" != 1 ]]; then
+            echo "Container did not become live" >&2
+            exit 1
+          fi
+          node -e 'const b=require("node:fs").readFileSync("/tmp/zawada-live.json","utf8");const j=JSON.parse(b);if(j.ok!==true||j.data?.status!=="ok")process.exit(1)'
+          curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3000/api/health >/tmp/zawada-ready.json
+          node -e 'const j=JSON.parse(require("node:fs").readFileSync("/tmp/zawada-ready.json","utf8"));if(j.ok!==true||j.data?.status!=="ok"||j.data?.database!=="ok")process.exit(1)'
