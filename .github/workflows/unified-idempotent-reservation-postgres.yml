@@ -33,10 +33,10 @@ jobs:
       AUTH_SECRET: ci-only-not-for-production
       AUTH_TRUST_HOST: 'true'
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Start isolated native PostgreSQL
         run: bash scripts/ci-start-postgres.sh zawada_idempotency_test
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
