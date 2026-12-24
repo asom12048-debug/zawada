@@ -48,7 +48,7 @@ export async function enrollFieldShop(form: FormData) {
   }
   const { name, shopName, city, zone, address, latitude, longitude } = profile.data;
   const email = `shop-${randomUUID()}@retailer.invalid`;
-  const passwordHash = await hash(randomBytes(32).toString("hex"), 12);
+  const passwordHash = await hash(password, 12);
   const activationDigest = await hash(password, 12);
   const storeId = await prisma.$transaction(async tx => {
    const [grant] = await tx.$queryRaw<{ userId: string }[]>`SELECT "userId" FROM "ShopFieldAgent" WHERE "userId" = ${agentId} AND "enabled" FOR UPDATE`;
@@ -56,7 +56,7 @@ export async function enrollFieldShop(form: FormData) {
    if (mode === "twilio" && await tx.$executeRaw`DELETE FROM "RetailerSmsChallenge" WHERE "phone" = ${phone} AND "purpose" = 'register' AND "tokenHash" = ${tokenHash} AND "expiresAt" > NOW()` !== 1) throw new Error("challenge unavailable");
    const old = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "User" WHERE regexp_replace(translate("phone", '٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹', '01234567890123456789'), '[^0-9]', '', 'g') IN (${phone.slice(1)}, ${"00" + phone.slice(1)}, ${"0" + phone.slice(4)}, ${phone.slice(4)}) LIMIT 1`;
    if (old.length) throw new Error("duplicate phone");
-   const user = await tx.user.create({ data: { name, phone, email, passwordHash, role: "RETAILER", retailerStore: { create: { shopName, city, zone, address } } }, select: { id: true, retailerStore: { select: { id: true } } } });
+   const user = await tx.user.create({ data: { name, phone, email, passwordHash, passwordChangeRequired: true, role: "RETAILER", retailerStore: { create: { shopName, city, zone, address } } }, select: { id: true, retailerStore: { select: { id: true } } } });
    if (!user.retailerStore) throw new Error("store missing");
    await tx.$executeRaw`INSERT INTO "RetailerPhoneAccount" ("phone", "userId", "latitude", "longitude") VALUES (${phone}, ${user.id}, ${latitude}, ${longitude})`;
    await tx.$executeRaw`INSERT INTO "ShopFieldEnrollment" ("storeId", "agentId", "photo", "mime", "activationDigest") VALUES (${user.retailerStore.id}, ${agentId}, ${bytes}, ${mime}, ${activationDigest})`;
