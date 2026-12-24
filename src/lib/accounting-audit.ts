@@ -1,4 +1,4 @@
-import { requireRole } from "@/lib/authorize";
+import { accountantStoreScope } from "@/lib/accountant-store-access";
 import { financePage, FINANCE_EXPORT_LIMIT } from "@/lib/accounting-report";
 import { csvCell } from "@/lib/field-shop-csv";
 import { prisma } from "@/lib/prisma";
@@ -15,9 +15,9 @@ function bound(value: AuditParams[string]) {
 }
 
 export async function loadAccountingAudit(params: AuditParams, mode: "screen" | "export" = "screen") {
- const session = await requireRole(["ADMIN", "ACCOUNTANT"]);
- const isAdmin = session.user.role === "ADMIN";
- const actorId = session.user.id;
+ const scope = await accountantStoreScope();
+ const isAdmin = scope.isAdmin;
+ const actorId = scope.actorId;
  const action = params.action === "RECEIVABLE_PAYMENT" || params.action === "SHIFT_SETTLED" ? params.action : "";
  const q = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
  const page = financePage(params.page);
@@ -41,7 +41,13 @@ export async function loadAccountingAudit(params: AuditParams, mode: "screen" | 
    WHEN a."action" = 'SHIFT_SETTLED' AND a."afterAmount" <> 0 THEN 'SHIFT_NOT_ZERO'
    WHEN a."beforeAmount" - a."afterAmount" <> a."amount" THEN 'BALANCE_MISMATCH'
    ELSE NULL END AS reason) flags
-  WHERE (${isAdmin}::boolean OR (a."actorId" = ${actorId} AND a."actorRole" = 'ACCOUNTANT'))
+  WHERE (${isAdmin}::boolean OR (
+    a."actorId" = ${actorId} AND a."actorRole" = 'ACCOUNTANT'
+    AND (a."action" = 'SHIFT_SETTLED' OR (a."action" = 'RECEIVABLE_PAYMENT' AND EXISTS (
+      SELECT 1 FROM "AccountingReceivable" scoped
+      WHERE scoped."id" = a."resourceId" AND scoped."retailerId" = ANY(${scope.retailerStoreIds}::text[])
+    )))
+   ))
    AND (${action} = '' OR a."action" = ${action})
    AND strpos(lower(concat_ws(' ', a."resourceId", a."movementId", a."reference", u."name")), lower(${q})) > 0
    AND (${since}::timestamptz IS NULL OR a."createdAt" >= ${since}::timestamptz)
