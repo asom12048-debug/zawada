@@ -85,7 +85,7 @@ const database = enabled ? new PrismaClient({ adapter: new PrismaPg({ connection
         expect(final.currentCashInHand.toString()).toBe("0");
         expect(final.cashHandedToAccountant.toString()).toBe(String(amounts[index]));
         expect(await db.cashTransaction.count({ where: { shiftId: shifts[index].id, type: "CASH_TO_ACCOUNTANT" } })).toBe(1);
-        const audit = await db.$queryRaw<{ count: bigint }[]>\`SELECT COUNT(*)::bigint AS count FROM "AccountingAudit" WHERE "action" = 'SHIFT_SETTLED' AND "resourceId" = ${shifts[index].id}\`;
+        const audit = await db.$queryRaw<{ count: bigint }[]>`SELECT COUNT(*)::bigint AS count FROM "AccountingAudit" WHERE "action" = 'SHIFT_SETTLED' AND "resourceId" = ${shifts[index].id}`;
         expect(Number(audit[0]?.count)).toBe(1);
       }
       const allSettlements = await db.cashTransaction.findMany({ where: { shiftId: { in: shifts.map(shift => shift.id) }, type: "CASH_TO_ACCOUNTANT" } });
