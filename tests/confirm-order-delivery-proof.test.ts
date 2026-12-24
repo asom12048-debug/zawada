@@ -46,4 +46,30 @@ describe("proof policy in shared delivery transaction", () => {
     await expect(confirmOrderDelivery({ ...input(), driverProof: evidence })).rejects.toMatchObject({ status: 409, message: "IDEMPOTENCY_KEY_CONFLICT" });
     expect(m.saveStop).not.toHaveBeenCalled(); expect(m.saveCash).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["returned units", { deliveredQuantity: 0, returnedQuantity: 1, damagedQuantity: 0 }],
+    ["damaged units", { deliveredQuantity: 0, returnedQuantity: 0, damagedQuantity: 1 }],
+    ["unaccounted partial quantity", { deliveredQuantity: 0, returnedQuantity: 0, damagedQuantity: 0 }],
+  ])("rejects %s before any inventory, order, proof or cash write", async (_label, quantities) => {
+    const request = input();
+    const proof = {
+      warehouseId: "w",
+      recipientName: evidence.recipientName,
+      signatureData: evidence.signatureData,
+      proofImageData: "data:image/png;base64,AA==",
+      items: [{ orderItemId: "i", ...quantities }],
+    };
+
+    await expect(confirmOrderDelivery({ ...request, driverOnly: false, proof })).rejects.toMatchObject({
+      status: 409,
+      message: "FULL_DELIVERY_REQUIRED",
+    });
+
+    expect(m.saveStock).not.toHaveBeenCalled();
+    expect(m.saveStop).not.toHaveBeenCalled();
+    expect(m.saveOrder).not.toHaveBeenCalled();
+    expect(m.saveCash).not.toHaveBeenCalled();
+  });
+
 });
