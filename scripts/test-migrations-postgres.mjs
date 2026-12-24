@@ -52,7 +52,7 @@ try {
   assert.deepEqual(deploy(), names, 'Migrations did not run in the expected order');
   const before = await ledger();
   assert.deepEqual(before.map(row => row.name), names);
-  const models = 'Warehouse WarehouseLocation ProductUnit InventoryLot StockBalance StockMovement PurchaseOrder PurchaseOrderItem GoodsReceipt GoodsReceiptItem CycleCount CycleCountLine OrderFulfillment FulfillmentAllocation DeliveryRun DeliveryStop DeliveryItem ReceivablePayment AccountingAudit'.split(' ');
+  const models = 'Warehouse WarehouseLocation ProductUnit InventoryLot StockBalance StockMovement PurchaseOrder PurchaseOrderItem GoodsReceipt GoodsReceiptItem CycleCount CycleCountLine OrderFulfillment FulfillmentAllocation DeliveryRun DeliveryStop DeliveryItem ReceivablePayment AccountingAudit AccountantStoreAccess'.split(' ');
   const catalog = await client.query("SELECT relname FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r' AND relname = ANY($1)", [models]);
   assert.deepEqual(catalog.rows.map(row => row.relname).sort(), models.sort());
   const column = await client.query("SELECT numeric_precision, numeric_scale, is_nullable FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'DeliveryStop' AND column_name = 'amountCollected'");
