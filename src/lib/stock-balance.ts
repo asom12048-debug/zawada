@@ -42,11 +42,13 @@ export async function incrementStockBalance(
       "id", "warehouseId", "locationId", "productId", "lotId",
       "bucket", "quantity", "updatedAt"
     )
-    VALUES (
-      ${randomUUID()}, ${input.warehouseId}, ${input.locationId},
+    SELECT
+      ${randomUUID()}, location."warehouseId", location."id",
       ${input.productId}, ${input.lotId}, ${input.bucket},
       ${input.quantity}, NOW()
-    )
+    FROM "WarehouseLocation" AS location
+    WHERE location."id" = ${input.locationId}
+      AND location."warehouseId" = ${input.warehouseId}
     ON CONFLICT ("locationId", "productId", "lotId", "bucket")
     DO UPDATE SET
       "quantity" = "StockBalance"."quantity" + EXCLUDED."quantity",
