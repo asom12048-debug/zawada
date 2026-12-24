@@ -29,3 +29,33 @@ test("local development accepts only local disposable legacy database URLs", () 
 test("CI may use a local ephemeral PostgreSQL service with its existing test database name", () => {
   assert.equal(resolveMigrationDatabaseUrl({ CI: "true", DATABASE_URL: "postgresql://localhost/jit_preflight" }), "postgresql://localhost/jit_preflight");
 });
+
+
+test("production Prisma CLI configuration ignores legacy database aliases", async () => {
+  const { resolvePrismaConfigDatabaseUrl } = await import("../../scripts/database-env.mjs");
+  assert.equal(resolvePrismaConfigDatabaseUrl({
+    NODE_ENV: "production",
+    DATABASE_URL: "postgresql://old.example/old",
+    MIGRATION_DATABASE_URL: "postgresql://old.example/old",
+    ZAWADA_DATABASE_URL: "postgresql://new.example/zawada",
+  }), undefined);
+  assert.equal(resolvePrismaConfigDatabaseUrl({
+    NODE_ENV: "production",
+    DATABASE_URL: "postgresql://old.example/old",
+    ZAWADA_MIGRATION_DATABASE_URL: "postgresql://new-migrator.example/zawada",
+  }), "postgresql://new-migrator.example/zawada");
+});
+
+test("non-production Prisma CLI prefers the new migration or runtime URL", async () => {
+  const { resolvePrismaConfigDatabaseUrl } = await import("../../scripts/database-env.mjs");
+  assert.equal(resolvePrismaConfigDatabaseUrl({
+    NODE_ENV: "development",
+    DATABASE_URL: "postgresql://old.example/old",
+    ZAWADA_DATABASE_URL: "postgresql://new.example/zawada_demo",
+  }), "postgresql://new.example/zawada_demo");
+  assert.equal(resolvePrismaConfigDatabaseUrl({
+    NODE_ENV: "development",
+    DATABASE_URL: "postgresql://old.example/old",
+    ZAWADA_MIGRATION_DATABASE_URL: "postgresql://new-migrator.example/zawada_demo",
+  }), "postgresql://new-migrator.example/zawada_demo");
+});
