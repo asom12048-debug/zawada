@@ -1,9 +1,10 @@
-import { HttpError, requireRole } from "@/lib/authorize";
+import { HttpError } from "@/lib/authorize";
+import { accountantStoreScope } from "@/lib/accountant-store-access";
 import { financePage, FINANCE_EXPORT_LIMIT } from "@/lib/accounting-report";
 import { prisma } from "@/lib/prisma";
 
 export async function loadAccountingOverview() {
- await requireRole(["ADMIN", "ACCOUNTANT"]);
+ const scope = await accountantStoreScope();
  const [summary] = await prisma.$queryRaw<{ balance: string; shops: bigint; review: bigint; openShifts: bigint; cashInHand: string; alertShifts: bigint }[]>`
   SELECT COALESCE(SUM(r.remaining) FILTER (WHERE r.eligible AND r.remaining > 0), 0)::text AS balance,
    COUNT(DISTINCT r."retailerId") FILTER (WHERE r.eligible AND r.remaining > 0) AS shops,
@@ -11,13 +12,14 @@ export async function loadAccountingOverview() {
    (SELECT COUNT(*) FROM "DriverShift" WHERE status = 'OPEN') AS "openShifts",
    (SELECT COALESCE(SUM("currentCashInHand"), 0)::text FROM "DriverShift" WHERE status = 'OPEN') AS "cashInHand",
    (SELECT COUNT(*) FROM "DriverShift" s WHERE s.status = 'OPEN' AND EXISTS (SELECT 1 FROM "CashAlert" a WHERE a."shiftId" = s.id AND NOT a."isResolved")) AS "alertShifts"
-  FROM "AccountingReceivable" r`;
+  FROM "AccountingReceivable" r
+  WHERE (${scope.isAdmin}::boolean OR r."retailerId" = ANY(${scope.retailerStoreIds}::text[]))`;
  return summary;
 }
 
 export type ShiftMovement = { id: string; type: string; amount: string; createdAt: Date };
 export async function loadShiftMovements(id: string | null, index: unknown, mode: "screen" | "export" = "screen") {
- await requireRole(["ADMIN", "ACCOUNTANT"]);
+ await accountantStoreScope();
  if (!id || id.length > 128) throw new HttpError(400, "INVALID_SHIFT_ID");
  const page = financePage(index);
  const limit = mode === "export" ? FINANCE_EXPORT_LIMIT : 25;
