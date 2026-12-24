@@ -52,3 +52,29 @@ describe("cash-only delivery policy", () => {
   expect(m.confirm).not.toHaveBeenCalled();
  });
 });
+
+
+describe("admin delivery request body limits", () => {
+ it("rejects oversized streamed bodies even when content-length is absent", async () => {
+  m.role = "ADMIN";
+  const request = new Request(testRequest(`/api/admin/warehouse/orders/${orderId}/deliver`), {
+   method: "POST",
+   headers: { "content-type": "application/json" },
+   body: " ".repeat(3_300_001),
+  });
+  expect(request.headers.get("content-length")).toBeNull();
+  expect((await adminPost(request, { params: Promise.resolve({ orderId }) })).status).toBe(413);
+  expect(m.confirm).not.toHaveBeenCalled();
+ });
+
+ it("rejects invalid UTF-8 before parsing or posting", async () => {
+  m.role = "ADMIN";
+  const request = new Request(testRequest(`/api/admin/warehouse/orders/${orderId}/deliver`), {
+   method: "POST",
+   headers: { "content-type": "application/json" },
+   body: new Uint8Array([0xff]),
+  });
+  expect((await adminPost(request, { params: Promise.resolve({ orderId }) })).status).toBe(400);
+  expect(m.confirm).not.toHaveBeenCalled();
+ });
+});
