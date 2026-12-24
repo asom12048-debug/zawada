@@ -8,7 +8,7 @@ type Delivery = { orderId: string; actorId: string; driverOnly: boolean; payment
 
 async function post(tx: Prisma.TransactionClient, input: Delivery) {
   const { orderId, actorId, paymentMethod, amount, proof, driverProof } = input;
-  const order = await tx.order.findUnique({ where: { id: orderId }, include: { shift: true, retailer: true, items: true } });
+  const order = await tx.order.findUnique({ where: { id: orderId }, include: { shift: true, items: true } });
   if (!order || (input.driverOnly && order.shift?.driverId !== actorId)) throw new HttpError(404, "ORDER_NOT_ASSIGNED");
   const fulfillment = await tx.orderFulfillment.findUnique({ where: { orderId }, include: { allocations: { orderBy: { id: "asc" } } } });
   const stop = await tx.deliveryStop.findUnique({ where: { orderId }, include: { run: true, deliveredItems: true } });
@@ -51,11 +51,9 @@ async function post(tx: Prisma.TransactionClient, input: Delivery) {
   }
   const updated = await tx.order.updateMany({ where: { id: orderId, shiftId: order.shiftId, status: "LOADED_ON_VEHICLE" }, data: { status, deliveredAt } });
   if (updated.count !== 1) throw new HttpError(409, "DELIVERY_STATE_CHANGED");
-  {
-    const shift = await tx.driverShift.updateMany({ where: { id: order.shiftId, status: "OPEN" }, data: { totalCollectedCash: { increment: expected }, currentCashInHand: { increment: expected } } });
-    if (shift.count !== 1) throw new HttpError(409, "SHIFT_NOT_OPEN");
-    await tx.cashTransaction.create({ data: { shiftId: order.shiftId, type: "DELIVERY_COLLECTION", amount: expected, idempotencyKey: key, notes: `order:${orderId}` } });
-  }
+  const shift = await tx.driverShift.updateMany({ where: { id: order.shiftId, status: "OPEN" }, data: { totalCollectedCash: { increment: expected }, currentCashInHand: { increment: expected } } });
+  if (shift.count !== 1) throw new HttpError(409, "SHIFT_NOT_OPEN");
+  await tx.cashTransaction.create({ data: { shiftId: order.shiftId, type: "DELIVERY_COLLECTION", amount: expected, idempotencyKey: key, notes: `order:${orderId}` } });
   if (order.totalCashbackEarned.gt(0)) {
     await tx.cashbackLedger.create({ data: { retailerId: order.retailerId, orderId, type: "EARNED", amount: order.totalCashbackEarned } });
     await tx.retailerStore.update({ where: { id: order.retailerId }, data: { cashbackBalance: { increment: order.totalCashbackEarned } } });
