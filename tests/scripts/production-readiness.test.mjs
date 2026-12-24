@@ -118,6 +118,19 @@ test("production env validation rejects shared runtime and migration roles", () 
   assert.match(result.stderr, /must use different database roles/);
 });
 
+test("production env validation rejects mismatched database targets", () => {
+  const mismatches = [
+    { ZAWADA_MIGRATION_DATABASE_URL: "postgresql://zawada_migrator:secret@other.example/prod?sslmode=verify-full" },
+    { ZAWADA_MIGRATION_DATABASE_URL: "postgresql://zawada_migrator:secret@db.example/other?sslmode=verify-full" },
+    { ZAWADA_MIGRATION_DATABASE_URL: "postgresql://zawada_migrator:secret@db.example/prod?sslmode=verify-full&schema=tenant" },
+  ];
+  for (const override of mismatches) {
+    const result = run({ ...validBase, ...override });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /must target the same host, port, database, and schema/);
+  }
+});
+
 test("insecure database override is rejected outside CI", () => {
   const result = run({ ...validBase, ZAWADA_DATABASE_URL: "postgresql://zawada_app:secret@localhost/prod?sslmode=disable", ZAWADA_MIGRATION_DATABASE_URL: "postgresql://zawada_migrator:secret@localhost/prod?sslmode=disable", ALLOW_INSECURE_DATABASE: "true" });
   assert.notEqual(result.status, 0);
