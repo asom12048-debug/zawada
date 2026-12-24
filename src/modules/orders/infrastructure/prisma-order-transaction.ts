@@ -1,6 +1,7 @@
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { unlockedReward } from "@/lib/reward-unlock";
+import { NON_PURCHASING_ORDER_STATUSES } from "@/lib/order-reporting";
 import { withTransactionRetry } from "@/lib/prisma-errors";
 import type { NewOrderRecord, OrderTransaction, OrderTransactionRunner } from "../application/order-transaction-port";
 import { orderSelect, type SafeOrder } from "./order-record";
@@ -21,7 +22,7 @@ export const prismaOrderTransactionRunner: OrderTransactionRunner<SafeOrder> = {
         },
         async getActivity(retailerId, dayStart) {
           const [today, last] = await Promise.all([
-            tx.order.aggregate({ where: { retailerId, status: { notIn: ["POSTPONED_CLOSED", "CANCELLED"] }, createdAt: { gte: dayStart } }, _count: true, _sum: { finalPayableCod: true } }),
+            tx.order.aggregate({ where: { retailerId, status: { notIn: [...NON_PURCHASING_ORDER_STATUSES] }, createdAt: { gte: dayStart } }, _count: true, _sum: { finalPayableCod: true } }),
             tx.order.findFirst({ where: { retailerId }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }),
           ]);
           return { dailyCount: today._count, dailyPayable: (today._sum.finalPayableCod ?? 0).toString(), lastOrderAt: last?.createdAt ?? null };

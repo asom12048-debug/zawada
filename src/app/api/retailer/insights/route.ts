@@ -4,6 +4,7 @@ import { D } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
 import { unlockedReward } from "@/lib/reward-unlock";
 import { businessDateKey, previousBusinessDateKey, startOfBusinessDateKey, startOfBusinessDay } from "@/lib/business-calendar";
+import { NON_PURCHASING_ORDER_STATUSES } from "@/lib/order-reporting";
 
 export async function GET(request: Request) {
   try {
@@ -12,8 +13,8 @@ export async function GET(request: Request) {
     let earliestActivityDay = businessDateKey(new Date());
     for (let index = 0; index < 29; index += 1) earliestActivityDay = previousBusinessDateKey(earliestActivityDay);
     const [orders, today, wallet, activityDays] = await Promise.all([
-      prisma.order.findMany({ where: { retailerId: store.id }, select: { id: true, createdAt: true, items: { select: { productId: true, quantity: true, product: { select: { name: true, unitSize: true, isActive: true } } } } }, orderBy: { createdAt: "desc" }, take: 8 }),
-      prisma.order.aggregate({ where: { retailerId: store.id, status: { not: "POSTPONED_CLOSED" }, createdAt: { gte: startOfBusinessDay() } }, _sum: { finalPayableCod: true }, _count: true }),
+      prisma.order.findMany({ where: { retailerId: store.id, status: { notIn: [...NON_PURCHASING_ORDER_STATUSES] } }, select: { id: true, createdAt: true, items: { select: { productId: true, quantity: true, product: { select: { name: true, unitSize: true, isActive: true } } } } }, orderBy: { createdAt: "desc" }, take: 8 }),
+      prisma.order.aggregate({ where: { retailerId: store.id, status: { notIn: [...NON_PURCHASING_ORDER_STATUSES] }, createdAt: { gte: startOfBusinessDay() } }, _sum: { finalPayableCod: true }, _count: true }),
       unlockedReward(store.id),
       prisma.$queryRaw<{ day: string }[]>`
         SELECT DISTINCT to_char(("createdAt" AT TIME ZONE 'Asia/Hebron')::date, 'YYYY-MM-DD') AS day

@@ -52,19 +52,22 @@ const db = enabled ? new PrismaClient({ adapter: new PrismaPg({ connectionString
         const b = await fixture.user.create({ data: { email: `insights-b-${tag}@test.invalid`, name: "B", role: "RETAILER", passwordHash: "fixture" } });
         const sa = await fixture.retailerStore.create({ data: { ownerId: a.id, shopName: "A", city: "Test", zone: "Test" } });
         const sb = await fixture.retailerStore.create({ data: { ownerId: b.id, shopName: "B", city: "Test", zone: "Test" } });
-        const order = (retailerId: string) => fixture.order.create({ data: { retailerId, subtotalAmount: 10, totalDiscountSaved: 0, totalCashbackEarned: 0, redeemedCashback: 0, finalPayableCod: 10 } });
+        const order = (retailerId: string, status: "PENDING_PROCUREMENT" | "CANCELLED" | "POSTPONED_CLOSED" = "PENDING_PROCUREMENT") =>
+          fixture.order.create({ data: { retailerId, status, subtotalAmount: 10, totalDiscountSaved: 0, totalCashbackEarned: 0, redeemedCashback: 0, finalPayableCod: 10 } });
         const oa = await order(sa.id);
+        await order(sa.id, "CANCELLED");
+        await order(sa.id, "POSTPONED_CLOSED");
         const ob = await order(sb.id);
-        const lastOrder = async (id: string) => {
+        const insightsFor = async (id: string) => {
           actor.id = id;
           const response = await insights(new Request(testRequest("/api/retailer/insights")));
           expect(response.status).toBe(200);
           const body = await response.json();
           expect(body.ok).toBe(true);
-          return body.data.lastOrderId as string | null;
+          return body.data as { lastOrderId: string | null; todayOrders: number; todaySpend: string };
         };
-        expect(await lastOrder(a.id)).toBe(oa.id);
-        expect(await lastOrder(b.id)).toBe(ob.id);
+        expect(await insightsFor(a.id)).toMatchObject({ lastOrderId: oa.id, todayOrders: 1, todaySpend: "10" });
+        expect(await insightsFor(b.id)).toMatchObject({ lastOrderId: ob.id, todayOrders: 1, todaySpend: "10" });
         throw rollback;
       }, { timeout: 20000 });
     } catch (error) {
