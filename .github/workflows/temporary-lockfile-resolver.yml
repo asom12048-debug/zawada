@@ -7,19 +7,32 @@ on:
       - ".github/workflows/temporary-lockfile-resolver.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   resolve-lockfile:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.head_ref }}
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           package-manager-cache: false
       - name: Resolve package-lock using npm 10 and Node 22
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Commit generated lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if git diff --cached --quiet; then
+            echo "package-lock.json is already current"
+          else
+            git commit -m "security: regenerate lockfile for patched dependencies"
+            git push origin "HEAD:${GITHUB_HEAD_REF}"
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: resolved-package-lock
