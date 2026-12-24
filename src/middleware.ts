@@ -4,13 +4,15 @@ import { checkDistributedRateLimit } from "./lib/distributed-rate-limit.mjs";
 import { isValidClientIp } from "./lib/trusted-client-ip.mjs";
 
 const PUBLIC = ["/login", "/api/auth", "/api/health", "/api/public-product-media", "/products", "/_next", "/favicon.ico", "/zawada-mark.svg", "/zawada-mobile.svg", "/robots.txt", "/sitemap.xml"];
+// Account help and activation pages are public only at their exact routes; do not expose future subpaths.
+const PUBLIC_EXACT = ["/register", "/forgot-password", "/reset-password", "/activate-shop"];
 const E2E_ONLY_PUBLIC = ["/shell-e2e", "/catalog-e2e", "/api/products"];
 const WINDOW_MS = 60_000;
 const buckets = new Map<string, { count: number; resetAt: number }>();
 type Role = "ADMIN" | "ACCOUNTANT" | "DRIVER" | "RETAILER";
 const ROLES: Role[] = ["ADMIN", "ACCOUNTANT", "DRIVER", "RETAILER"];
 function matchesPath(pathname: string, paths: string[]) { return paths.some(path => pathname === path || pathname.startsWith(`${path}/`)); }
-function isPublic(pathname: string) { return matchesPath(pathname, PUBLIC) || process.env.NODE_ENV !== "production" && process.env.PLAYWRIGHT_E2E === "1" && matchesPath(pathname, E2E_ONLY_PUBLIC); }
+function isPublic(pathname: string) { return PUBLIC_EXACT.some(path => pathname === path || pathname === `${path}/`) || matchesPath(pathname, PUBLIC) || process.env.NODE_ENV !== "production" && process.env.PLAYWRIGHT_E2E === "1" && matchesPath(pathname, E2E_ONLY_PUBLIC); }
 function clientKey(req: Request) { return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "unknown"; }
 function rateLimitUnavailable() {
   return NextResponse.json({ error: "Rate limiting unavailable" }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "5" } });

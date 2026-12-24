@@ -16,7 +16,7 @@ export async function activateFieldShop(email: string, temporary: string, passwo
   const passwordHash = await hash(password, 12);
   return await prisma.$transaction(async tx => {
    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${candidate.id} FOR UPDATE`;
-   return await tx.$executeRaw`UPDATE "User" u SET "passwordHash" = ${passwordHash}, "updatedAt" = NOW() WHERE u."id" = ${candidate.id} AND u."role" = 'RETAILER' AND EXISTS (SELECT 1 FROM "RetailerStore" s JOIN "ShopFieldEnrollment" e ON e."storeId" = s."id" WHERE s."ownerId" = u."id" AND e."activationDigest" = ${verifiedDigest} AND e."activationExpires" > NOW() AND e."activatedAt" IS NULL)` === 1;
+   return await tx.$executeRaw`UPDATE "User" u SET "passwordHash" = ${passwordHash}, "passwordChangeRequired" = FALSE, "updatedAt" = NOW() WHERE u."id" = ${candidate.id} AND u."role" = 'RETAILER' AND EXISTS (SELECT 1 FROM "RetailerStore" s JOIN "ShopFieldEnrollment" e ON e."storeId" = s."id" WHERE s."ownerId" = u."id" AND e."activationDigest" = ${verifiedDigest} AND e."activationExpires" > NOW() AND e."activatedAt" IS NULL)` === 1;
   });
  } catch { return false; }
 }
