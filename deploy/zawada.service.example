@@ -12,7 +12,7 @@ EnvironmentFile=/etc/zawada/staging.env
 Environment=NODE_ENV=production
 Environment=PORT=3000
 Environment=HOSTNAME=127.0.0.1
-ExecStart=/usr/bin/npm run start
+ExecStart=/usr/bin/node /opt/zawada/current/.next/standalone/server.js
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=30
@@ -28,7 +28,7 @@ ProtectControlGroups=true
 RestrictSUIDSGID=true
 LockPersonality=true
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
-ReadWritePaths=/opt/zawada/current/.next/cache
+ReadWritePaths=/opt/zawada/current/.next/standalone/.next/cache
 
 [Install]
 WantedBy=multi-user.target
