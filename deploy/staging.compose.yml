@@ -1,0 +1,38 @@
+# Staging application only. PostgreSQL is provisioned separately with TLS.
+# ZAWADA_IMAGE must be pinned to a registry digest, not a mutable tag.
+services:
+  app:
+    image: ${ZAWADA_IMAGE:?Set ZAWADA_IMAGE to a digest-pinned image}
+    restart: unless-stopped
+    env_file:
+      - /etc/zawada/staging.env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      AUTH_TRUST_HOST: "true"
+    ports:
+      - "127.0.0.1:3001:3000"
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+      - /app/.next/cache:rw,noexec,nosuid,uid=1000,gid=1000,mode=0750,size=128m
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 256
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health',{signal:AbortSignal.timeout(4000)}).then(async r=>{if(!r.ok)process.exit(1);const b=await r.json();process.exit(b.ok===true&&b.data?.database==='ok'?0:1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
