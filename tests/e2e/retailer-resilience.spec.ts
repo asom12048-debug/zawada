@@ -16,7 +16,7 @@ test("يبقي الكتالوج والسلة متاحين عند فشل insights
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText("غير متاح حاليًا", { exact: true }).first()).toBeVisible();
   await expect(dialog.getByRole("checkbox", { name: "استخدم رصيد المكافآت المتاح" })).toBeDisabled();
-  await expect(dialog.getByRole("button", { name: "تأكيد الطلب" })).toBeEnabled();
+  await expect(dialog.getByRole("button", { name: "تعذر التحقق من الرصيد" })).toBeDisabled();
 });
 test("لا يوجد تمرير أفقي في عرض 320px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });

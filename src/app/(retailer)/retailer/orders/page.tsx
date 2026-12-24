@@ -16,7 +16,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
  const page = Math.min(parseRetailerOrdersPage(params.page), totalPages);
  const rows = await prisma.order.findMany({
   where,
-  include: { items: true },
+  select: { id: true, createdAt: true, status: true, finalPayableCod: true, _count: { select: { items: true } } },
   orderBy: { createdAt: "desc" },
   skip: (page - 1) * RETAILER_ORDERS_PAGE_SIZE,
   take: RETAILER_ORDERS_PAGE_SIZE,
@@ -31,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
    <p className="retailer-orders-count" aria-live="polite">عرض {first}–{last} من {total} طلب</p>
    <div className="orders-list">{rows.map(o => <Card className="order-card" key={o.id}>
     <div className="order-card-top"><div><OrderStatusBadge status={o.status}/><h3>طلب رقم {o.id.slice(-8).toUpperCase()}</h3><small>{formatDate(o.createdAt)}</small></div><strong>{nis(o.finalPayableCod)}</strong></div>
-    <div className="order-meta"><span>{o.items.length} أصناف</span><span>{o.status === "DELIVERED_CREDIT" ? "آجل سابق" : "الدفع عند التسليم"}</span></div>
+    <div className="order-meta"><span>{o._count.items} أصناف</span><span>{o.status === "DELIVERED_CREDIT" ? "آجل سابق" : "الدفع عند التسليم"}</span></div>
     <div className="order-progress" aria-label={`حالة الطلب: ${orderStatusLabel(o.status)}`}><i className="done"/><i className={["LOADED_ON_VEHICLE", "DELIVERED_PAID", "DELIVERED_CREDIT"].includes(o.status) ? "done" : ""}/><i className={["DELIVERED_PAID", "DELIVERED_CREDIT"].includes(o.status) ? "done" : ""}/></div>
     <div className="zw-card-actions"><ActionLink href={`/retailer/orders/${o.id}`}>عرض التفاصيل وتتبع الطلب</ActionLink><ActionLink variant="secondary" href={`/retailer/orders/${o.id}/invoice`}>بيان الطلب للطباعة</ActionLink></div>
    </Card>)}</div>
