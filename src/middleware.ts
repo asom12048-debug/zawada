@@ -20,8 +20,11 @@ async function rateLimit(req: Request, pathname: string) {
   // Next.js Server Actions POST to page routes, not necessarily /api. Protect every
   // non-safe HTTP method so those mutations cannot bypass the shared limiter.
   const isMutation = !["GET", "HEAD", "OPTIONS"].includes(req.method);
-  if (!isAuth && !isMutation) return null;
-  const limit = isAuth ? 20 : 120;
+  // The ADMIN account search is a GET that could be scripted to enumerate accounts.
+  const isLookup = pathname === "/api/admin/users/password-recovery-lookup";
+  if (!isAuth && !isMutation && !isLookup) return null;
+  const limit = isAuth ? 20 : isLookup ? 30 : 120;
+  const scope = isAuth ? "auth" : isLookup ? "lookup" : "mutation";
   if (process.env.DISTRIBUTED_RATE_LIMIT_ENABLED === "true") {
     try {
       // Enable only after ingress overwrites client-supplied x-real-ip with a verified address.
@@ -31,7 +34,7 @@ async function rateLimit(req: Request, pathname: string) {
       const result = await checkDistributedRateLimit({
         url: process.env.DISTRIBUTED_RATE_LIMIT_REST_URL,
         token: process.env.DISTRIBUTED_RATE_LIMIT_REST_TOKEN,
-        identity, scope: isAuth ? "auth" : "mutation", limit, windowMs: WINDOW_MS,
+        identity, scope, limit, windowMs: WINDOW_MS,
       });
       if (result.allowed) return null;
       return NextResponse.json({ error: "Too many requests" }, { status: 429, headers: { "Retry-After": String(result.retryAfter), "Cache-Control": "no-store" } });
@@ -42,7 +45,7 @@ async function rateLimit(req: Request, pathname: string) {
   }
   if (process.env.NODE_ENV === "production") return rateLimitUnavailable();
   const now = Date.now();
-  const key = `${clientKey(req)}:${isAuth ? "auth" : "mutation"}`;
+  const key = `${clientKey(req)}:${scope}`;
   const current = buckets.get(key);
   const bucket = !current || current.resetAt <= now ? { count: 0, resetAt: now + WINDOW_MS } : current;
   bucket.count += 1; buckets.set(key, bucket);
