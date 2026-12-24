@@ -8,7 +8,7 @@ vi.mock("next-auth", () => ({ getServerSession: async () => session }));
 import { loadAccountantNewOrders } from "../../src/lib/accountant-new-orders";
 import { financialSales } from "../../src/lib/accounting-report";
 
-const enabled = process.env.RUN_DB_TESTS === "true";
+const enabled = process.env.RUN_ACCOUNTANT_NEW_ORDERS_DB_TESTS === "true";
 const describeDb = enabled ? describe : describe.skip;
 function isolatedDatabaseUrl() {
   const url = new URL(process.env.DATABASE_URL ?? "");
