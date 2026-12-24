@@ -15,7 +15,7 @@ describe("Prisma order transaction retry", () => {
   it("retries the complete serializable unit after a commit-time conflict", async () => {
     let transactionAttempts = 0;
     let workAttempts = 0;
-    mocks.transaction.mockImplementation(async (work: (tx: object) => Promise<unknown>, options: unknown) => {
+    mocks.transaction.mockImplementation(async (work: (tx: object) => Promise<unknown>) => {
       transactionAttempts++;
       const result = await work({});
       if (transactionAttempts === 1) throw serializationConflict();
