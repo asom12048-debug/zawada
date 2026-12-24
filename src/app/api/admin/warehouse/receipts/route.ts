@@ -3,6 +3,7 @@ import { apiSuccess } from "@/lib/api-response";
 import { apiError, HttpError, requireRole } from "@/lib/authorize";
 import { prisma } from "@/lib/prisma";
 import { isPrismaCode, withTransactionRetry } from "@/lib/prisma-errors";
+import { readBoundedJsonBody } from "@/lib/bounded-json-body";
 import { securityAudit } from "@/lib/security-audit";
 import { hasUnitCostPrecision } from "@/lib/money-precision";
 import { endOfBusinessDateKey } from "@/lib/business-calendar";
@@ -34,9 +35,9 @@ export async function POST(request: Request) {
   try {
     const session = await requireRole(["ADMIN", "ACCOUNTANT"]);
     if (request.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json") throw new HttpError(415, "UNSUPPORTED_MEDIA_TYPE");
-    const declared = Number(request.headers.get("content-length") ?? 0);
-    if (Number.isFinite(declared) && declared > 256_000) throw new HttpError(413, "PAYLOAD_TOO_LARGE");
-    const input = schema.parse(await request.json());
+    const body = await readBoundedJsonBody(request, 256_000, "PAYLOAD_TOO_LARGE");
+    if (!body.ok) throw new HttpError(body.status, body.code);
+    const input = schema.parse(body.value);
     const duplicateProducts = new Set(input.lines.map(line => `${line.productId}\0${line.lotNumber}`));
     if (duplicateProducts.size !== input.lines.length) throw new HttpError(400, "DUPLICATE_RECEIPT_LINE");
     const result = await withTransactionRetry(() => prisma.$transaction(async transaction => {
