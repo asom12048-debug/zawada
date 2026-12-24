@@ -14,14 +14,14 @@ function trustedReceiptHosts() {
 const receiptUrl = z.string().url().max(2048).superRefine((value, context) => {
   const url = new URL(value);
   if (url.protocol !== "https:" || url.username || url.password || url.port) {
-    context.addIssue({ code: z.ZodIssueCode.custom, message: "INVALID_RECEIPT_URL" });
+    context.addIssue({ code: "custom", message: "INVALID_RECEIPT_URL" });
     return;
   }
   const allowed = trustedReceiptHosts();
   // Financial evidence must fail closed in production. Development may use an
   // explicit empty allowlist only to preserve local fixtures.
   if ((process.env.NODE_ENV === "production" && allowed.size === 0) || (allowed.size > 0 && !allowed.has(url.hostname.toLowerCase()))) {
-    context.addIssue({ code: z.ZodIssueCode.custom, message: "UNTRUSTED_RECEIPT_HOST" });
+    context.addIssue({ code: "custom", message: "UNTRUSTED_RECEIPT_HOST" });
   }
 });
 const schema = z.object({
