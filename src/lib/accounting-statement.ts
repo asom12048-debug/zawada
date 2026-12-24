@@ -2,6 +2,7 @@ import { HttpError, requireRole } from "@/lib/authorize";
 import { FINANCE_EXPORT_LIMIT } from "@/lib/accounting-report";
 import { csvCell } from "@/lib/field-shop-csv";
 import { prisma } from "@/lib/prisma";
+import { accountantStoreScope, assertStoreInAccountantScope } from "@/lib/accountant-store-access";
 
 function parseDate(value: string | null) {
  if (!value || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return null;
@@ -20,9 +21,10 @@ type StatementRow = { shop: string; opening: string; closing: string; review: bi
 export const statementNote = "يشمل فقط الطلبات الآجلة المؤهّلة والدفعات المسجّلة لها. الطلبات التي تحتاج مراجعة والدفعات غير المسجّلة لا تدخل في الرصيد.";
 
 export async function exportAccountStatement(store: string | null, from: string | null, to: string | null) {
- await requireRole(["ADMIN", "ACCOUNTANT"]);
+ const scope = await accountantStoreScope();
  const period = statementPeriod(from, to);
  if (!store || store.length > 128 || !period) throw new HttpError(400, "INVALID_STATEMENT_FILTERS");
+ assertStoreInAccountantScope(scope, store);
  const rows = await prisma.$transaction(async tx => {
   await tx.$executeRaw`SET LOCAL TIME ZONE 'UTC'`;
   return tx.$queryRaw<StatementRow[]>`
