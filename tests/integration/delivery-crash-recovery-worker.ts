@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Client } from "pg";
 
 const [orderId, driverId, amountText, idempotencyKey] = process.argv.slice(2);
@@ -33,7 +34,7 @@ try {
   );
   await client.query(
     'INSERT INTO "CashTransaction" ("id", "shiftId", "type", "amount", "idempotencyKey", "notes", "createdAt") VALUES ($1,$2,\'DELIVERY_COLLECTION\',$3,$4,$5,$6)',
-    [crypto.randomUUID(), order.rows[0].shiftId, amount, "delivery:" + idempotencyKey, "order:" + orderId, deliveredAt],
+    [randomUUID(), order.rows[0].shiftId, amount, "delivery:" + idempotencyKey, "order:" + orderId, deliveredAt],
   );
 
   if (process.env.CRASH_DELIVERY_COMMIT === "true") {
