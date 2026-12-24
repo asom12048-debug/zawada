@@ -4,4 +4,5 @@ export const ORDER_TRACKING_RANK: Readonly<Record<string, number>> = {
   DELIVERED_PAID: 2,
   DELIVERED_CREDIT: 2,
   POSTPONED_CLOSED: 0,
+  CANCELLED: 0,
 };

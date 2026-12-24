@@ -25,7 +25,7 @@ export async function loadShopDemand(params: ShopDashboardParams, mode: "page" |
     SELECT s."id", s."shopName" AS name, u."name" AS category, COUNT(o."id") AS orders,
      COALESCE(SUM(o."finalPayableCod") FILTER (WHERE o."status" IN ('DELIVERED_PAID', 'DELIVERED_CREDIT')), 0.00)::text AS "totalSales"
     FROM "ShopFieldEnrollment" e JOIN "RetailerStore" s ON s."id" = e."storeId" JOIN "User" u ON u."id" = e."agentId"
-    LEFT JOIN "Order" o ON o."retailerId" = s."id" AND o."status" <> 'POSTPONED_CLOSED'
+    LEFT JOIN "Order" o ON o."retailerId" = s."id" AND o."status" NOT IN ('POSTPONED_CLOSED', 'CANCELLED')
     WHERE (${filters.agent} = '' OR e."agentId" = ${filters.agent}) AND strpos(lower(s."shopName"), lower(${filters.q})) > 0
     GROUP BY s."id", u."name"
    ) SELECT * FROM demand ORDER BY CASE WHEN ${filters.least} THEN orders ELSE -orders END, name, "id"
@@ -46,7 +46,7 @@ export async function loadProductDemand(params: ShopDashboardParams, mode: "page
     SELECT p."id", p."name", p."category", p."sku", p."unitSize",
      COALESCE(SUM(i."quantity") FILTER (WHERE o."id" IS NOT NULL), 0::bigint) AS units, COUNT(DISTINCT o."id") AS orders
     FROM "Product" p LEFT JOIN "OrderItem" i ON i."productId" = p."id"
-    LEFT JOIN "Order" o ON o."id" = i."orderId" AND o."status" <> 'POSTPONED_CLOSED'
+    LEFT JOIN "Order" o ON o."id" = i."orderId" AND o."status" NOT IN ('POSTPONED_CLOSED', 'CANCELLED')
     WHERE p."isActive" AND (${filters.category} = '' OR p."category" = ${filters.category})
       AND strpos(lower(concat_ws(' ', p."name", p."sku")), lower(${filters.q})) > 0
     GROUP BY p."id"

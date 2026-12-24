@@ -35,7 +35,7 @@ export async function correctAdminShopOrder(storeId: string, orderId: string, ve
    if (!changed.length && notes === order.notes) return "ما في تغييرات للحفظ.";
    if (next.finalPayableCod.gt(order.finalPayableCod)) {
     const { start, end } = businessDayBounds(order.createdAt);
-    const sameDay = await tx.order.aggregate({ where: { id: { not: orderId }, retailerId: storeId, status: { not: "POSTPONED_CLOSED" }, createdAt: { gte: start, lt: end } }, _sum: { finalPayableCod: true } });
+    const sameDay = await tx.order.aggregate({ where: { id: { not: orderId }, retailerId: storeId, status: { notIn: ["POSTPONED_CLOSED", "CANCELLED"] }, createdAt: { gte: start, lt: end } }, _sum: { finalPayableCod: true } });
     if (D(sameDay._sum.finalPayableCod ?? 0).add(next.finalPayableCod).gt(order.retailer.maxDailySpend)) return "التصحيح بتجاوز سقف طلبات المحل لليوم نفسه.";
    }
    const { lines, ...totals } = next;

@@ -4,6 +4,7 @@ import { apiError, HttpError, requireRole } from "@/lib/authorize";
 import { prisma } from "@/lib/prisma";
 import { isPrismaCode, withTransactionRetry } from "@/lib/prisma-errors";
 import { incrementStockBalance } from "@/lib/stock-balance";
+import { lockEnabledDriver, recordDriverAssignment } from "@/lib/driver-assignment-lock";
 import { assertWarehouseOperationReplay } from "@/modules/inventory/infrastructure/warehouse-operation-replay";
 import { z } from "zod";
 
@@ -33,8 +34,8 @@ export async function POST(request: Request, context: { params: Promise<{ orderI
         if (fulfillment.status !== "PICKED") throw new HttpError(409, "INVALID_STATE");
         const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { status: true, shiftId: true, items: { select: { id: true, productId: true, quantity: true } } } });
         if (order.status !== "PENDING_PROCUREMENT" || order.shiftId) throw new HttpError(409, "ORDER_ASSIGNMENT_CONFLICT");
-        const driver = await tx.user.findFirst({ where: { id: input.driverId, role: "DRIVER", disabledAt: null }, select: { id: true } });
-        if (!driver) throw new HttpError(400, "INVALID_DRIVER");
+        if (!await lockEnabledDriver(tx, input.driverId)) throw new HttpError(400, "INVALID_DRIVER");
+        await recordDriverAssignment(tx, input.driverId);
         const warehouse = await tx.warehouse.findFirst({ where: { id: input.warehouseId, status: "ACTIVE" }, select: { id: true } });
         if (!warehouse) throw new HttpError(400, "INVALID_WAREHOUSE");
         const lines = new Map<string, { orderItemId: string; productId: string; loadedQuantity: number }>();

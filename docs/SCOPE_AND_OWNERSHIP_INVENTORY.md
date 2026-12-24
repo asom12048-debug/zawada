@@ -49,7 +49,7 @@ This is a security inventory, not a claim that every route has completed indepen
 Repository-visible high-impact transitions include:
 
 - Order creation and cashback redemption request.
-- Order progression through `PENDING_PROCUREMENT`, `LOADED_ON_VEHICLE`, `DELIVERED_PAID`, `DELIVERED_CREDIT`, and `POSTPONED_CLOSED`.
+- Order progression through `PENDING_PROCUREMENT`, `LOADED_ON_VEHICLE`, `DELIVERED_PAID`, `DELIVERED_CREDIT`, `POSTPONED_CLOSED`, and the distinct terminal `CANCELLED` state.
 - Cashback ledger entries for `EARNED` and `REDEEMED`.
 - Driver shift progression from `OPEN` to `ZEROED_OUT`.
 - Cash movements for `SHIFT_OPENING`, `ATM_DEPOSIT`, `CASH_TO_ACCOUNTANT`, `VARIANCE`, and `DELIVERY_COLLECTION`.

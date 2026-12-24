@@ -16,9 +16,9 @@ export async function cancelOrder(db: PrismaClient, input: { orderId: string; ac
     await tx.$queryRaw`SELECT "id" FROM "Order" WHERE "id" = ${input.orderId} FOR UPDATE`;
     const order = await tx.order.findUnique({ where: { id: input.orderId }, select: { status: true, shiftId: true, retailerId: true, redeemedCashback: true, finalPayableCod: true, fulfillment: { select: { id: true } }, deliveryStop: { select: { id: true } } } });
     if (!order) return "NOT_FOUND";
-    if (order.status === "POSTPONED_CLOSED") return "ALREADY_CANCELLED";
+    if (order.status === "CANCELLED") return "ALREADY_CANCELLED";
     if (order.status !== "PENDING_PROCUREMENT" || order.shiftId || order.fulfillment || order.deliveryStop) return "NOT_CANCELLABLE";
-    await tx.order.update({ where: { id: input.orderId }, data: { status: "POSTPONED_CLOSED" } });
+    await tx.order.update({ where: { id: input.orderId }, data: { status: "CANCELLED" } });
     if (order.redeemedCashback.gt(0)) {
       await tx.cashbackLedger.create({ data: { retailerId: order.retailerId, orderId: input.orderId, type: "REFUNDED", amount: order.redeemedCashback } });
       await tx.retailerStore.update({ where: { id: order.retailerId }, data: { cashbackBalance: { increment: order.redeemedCashback } } });
@@ -27,7 +27,7 @@ export async function cancelOrder(db: PrismaClient, input: { orderId: string; ac
       if (restored !== 1) throw new Error("REWARD_UNLOCK_MISSING");
     }
     const before = JSON.stringify({ status: order.status, payable: order.finalPayableCod.toString() });
-    const after = JSON.stringify({ status: "POSTPONED_CLOSED", refundedCashback: order.redeemedCashback.toString() });
+    const after = JSON.stringify({ status: "CANCELLED", refundedCashback: order.redeemedCashback.toString() });
     await tx.$executeRaw`INSERT INTO "AdminOrderCorrection" ("id", "orderId", "actorId", "reason", "before", "after") VALUES (${randomUUID()}, ${input.orderId}, ${input.actorId}, ${reason}, ${before}::jsonb, ${after}::jsonb)`;
     return "CANCELLED";
   }, { isolationLevel: "Serializable" }));
