@@ -28,7 +28,7 @@ describe("live session-state verification", () => {
     expect(await response.json()).toEqual({ role: "ADMIN", passwordChangeRequired: false });
     expect(response.headers.get("cache-control")).toContain("no-store");
     expect(response.headers.get("x-request-id")).toBeTruthy();
-    expect(mocks.findUnique).toHaveBeenCalledWith({ where: { id: "user-1" }, select: { passwordHash: true, role: true, passwordChangeRequired: true } });
+    expect(mocks.findUnique).toHaveBeenCalledWith({ where: { id: "user-1" }, select: { passwordHash: true, role: true, passwordChangeRequired: true, disabledAt: true } });
   });
   it("revokes an existing token immediately after a password hash change", async () => {
     mocks.findUnique.mockResolvedValue({ passwordHash: "new-hash", role: "ADMIN", passwordChangeRequired: false });
@@ -48,6 +48,10 @@ describe("live session-state verification", () => {
     mocks.findUnique.mockResolvedValueOnce(null);
     expect((await GET(request())).status).toBe(401);
     mocks.getToken.mockResolvedValueOnce({ id: "user-1", role: "ADMIN" });
+    expect((await GET(request())).status).toBe(401);
+  });
+  it("revokes an existing token once the account is disabled", async () => {
+    mocks.findUnique.mockResolvedValue({ passwordHash: "old-hash", role: "ADMIN", passwordChangeRequired: false, disabledAt: new Date() });
     expect((await GET(request())).status).toBe(401);
   });
   it("fails closed on database errors", async () => {

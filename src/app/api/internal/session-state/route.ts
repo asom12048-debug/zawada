@@ -14,8 +14,8 @@ export async function GET(request: NextRequest) {
   try {
     const token = await getToken({ req: request, secret: jwtSecret });
     if (!token || typeof token.id !== "string" || typeof token.credentialVersion !== "string") return new NextResponse(null, { status: 401, headers });
-    const account = await prisma.user.findUnique({ where: { id: token.id }, select: { passwordHash: true, role: true, passwordChangeRequired: true } });
-    if (!account || !matchesCredentialVersion(token.credentialVersion, account.passwordHash, credentialSecret)) return new NextResponse(null, { status: 401, headers });
+    const account = await prisma.user.findUnique({ where: { id: token.id }, select: { passwordHash: true, role: true, passwordChangeRequired: true, disabledAt: true } });
+    if (!account || account.disabledAt || !matchesCredentialVersion(token.credentialVersion, account.passwordHash, credentialSecret)) return new NextResponse(null, { status: 401, headers });
     return NextResponse.json({ role: account.role, passwordChangeRequired: account.passwordChangeRequired }, { headers });
   } catch { return new NextResponse(null, { status: 503, headers }); }
 }

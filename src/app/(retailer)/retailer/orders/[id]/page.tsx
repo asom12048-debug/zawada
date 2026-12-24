@@ -28,7 +28,7 @@ export default async function OrderDetails({params}:{params:Promise<{id:string}>
 
     <div className="order-detail-grid">
       <section className="card tracking-card" aria-labelledby="tracking-title"><div className="section-header"><div><p className="eyebrow">تتبع مباشر من حالة النظام</p><h3 id="tracking-title">رحلة الطلب</h3></div></div>
-        {postponed&&<div className="inline-alert danger" role="status"><strong>الطلب مؤجل أو مغلق</strong><span>{order.notes||"لا توجد ملاحظة إضافية مسجلة لهذا الطلب."}</span></div>}
+        {postponed&&<div className="inline-alert danger" role="status"><strong>الطلب ملغى</strong><span>{order.notes||"لا توجد ملاحظة إضافية مسجلة لهذا الطلب."}</span></div>}
         <ol className="tracking-timeline">{steps.map((step,index)=>{const completed=!postponed&&index<=currentRank;const active=!postponed&&index===currentRank;return <li key={step.key} className={completed?"completed":""}><span className="timeline-marker" aria-hidden="true">{completed?"✓":index+1}</span><div><div className="timeline-title"><strong>{step.title}</strong>{active&&<span className="badge badge-info">الحالة الحالية</span>}</div><p>{step.description}</p>{index===0&&<small>{formatDate(order.createdAt)}</small>}{index===2&&order.deliveredAt&&<small>{formatDate(order.deliveredAt)}</small>}</div></li>})}</ol>
         {order.shift?.driver&&<div className="delivery-agent"><span>مسؤول التسليم</span><strong>{order.shift.driver.name}</strong>{order.shift.driver.phone&&<span>{order.shift.driver.phone}</span>}</div>}
       </section>

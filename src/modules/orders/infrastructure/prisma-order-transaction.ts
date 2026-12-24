@@ -21,7 +21,7 @@ export const prismaOrderTransactionRunner: OrderTransactionRunner<SafeOrder> = {
         },
         async getActivity(retailerId, dayStart) {
           const [today, last] = await Promise.all([
-            tx.order.aggregate({ where: { retailerId, createdAt: { gte: dayStart } }, _count: true, _sum: { finalPayableCod: true } }),
+            tx.order.aggregate({ where: { retailerId, status: { not: "POSTPONED_CLOSED" }, createdAt: { gte: dayStart } }, _count: true, _sum: { finalPayableCod: true } }),
             tx.order.findFirst({ where: { retailerId }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }),
           ]);
           return { dailyCount: today._count, dailyPayable: (today._sum.finalPayableCod ?? 0).toString(), lastOrderAt: last?.createdAt ?? null };

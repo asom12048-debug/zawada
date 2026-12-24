@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 
 export default async function AdminDashboard() {
   const [orders, openShifts, alerts, products, pendingOrders] = await Promise.all([
-    prisma.order.aggregate({ _sum: { finalPayableCod: true }, _count: true }),
+    prisma.order.aggregate({ where: { status: { not: "POSTPONED_CLOSED" } }, _sum: { finalPayableCod: true }, _count: true }),
     prisma.driverShift.aggregate({ where: { status: "OPEN" }, _count: true, _sum: { currentCashInHand: true, totalCollectedCash: true } }),
     prisma.cashAlert.count({ where: { isResolved: false } }),
     prisma.product.count({ where: { isActive: true } }),

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
-type Staff = { id: string; name: string; email: string; role: "ACCOUNTANT" | "DRIVER"; passwordChangeRequired: boolean };
+type Staff = { id: string; name: string; email: string; role: "ACCOUNTANT" | "DRIVER"; passwordChangeRequired: boolean; disabledAt: string | null };
 type ApiResult<T> = { ok: boolean; data?: T };
 
 export default function StaffPage() {
@@ -25,6 +25,17 @@ export default function StaffPage() {
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  async function setDisabled(person: Staff, disabled: boolean) {
+    if (busy || (disabled && !window.confirm(`تعطيل حساب ${person.name}؟ لن يستطيع تسجيل الدخول.`))) return;
+    setBusy(true); setMessage("");
+    try {
+      const response = await fetch("/api/admin/staff", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId: person.id, disabled }) });
+      if (!response.ok) { setMessage(response.status === 409 ? "لا يمكن تعطيل سائق لديه وردية مفتوحة أو حمولة لم تُغلق." : "تعذر تغيير حالة الحساب."); return; }
+      setMessage(disabled ? "تم تعطيل الحساب." : "تمت إعادة تفعيل الحساب.");
+      await load();
+    } catch { setMessage("تعذر الاتصال بالخادم."); }
+    finally { setBusy(false); }
+  }
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || password.length < 16) return;
@@ -49,6 +60,6 @@ export default function StaffPage() {
       <button type="submit" disabled={busy} className="rounded bg-blue-700 px-5 py-2 text-white disabled:opacity-50 sm:col-span-2">{busy ? "جارٍ الإنشاء" : "إنشاء حساب الموظف"}</button>
     </form>
     <p role="status" aria-live="polite">{message}</p>
-    <section><h2 className="mb-3 text-xl font-semibold">الحسابات الحالية</h2>{loading ? <p>جارٍ التحميل...</p> : staff.length === 0 ? <p>لا توجد حسابات موظفين لعرضها.</p> : <ul className="space-y-2">{staff.map(person => <li key={person.id} className="rounded border p-3"><strong>{person.name}</strong><p className="break-all">{person.email}</p><p>{person.role === "ACCOUNTANT" ? "محاسب" : "سائق"} | {person.passwordChangeRequired ? "بانتظار تغيير كلمة المرور" : "تم تغيير كلمة المرور"}</p></li>)}</ul>}</section>
+    <section><h2 className="mb-3 text-xl font-semibold">الحسابات الحالية</h2>{loading ? <p>جارٍ التحميل...</p> : staff.length === 0 ? <p>لا توجد حسابات موظفين لعرضها.</p> : <ul className="space-y-2">{staff.map(person => <li key={person.id} className="rounded border p-3"><strong>{person.name}</strong><p className="break-all">{person.email}</p><p>{person.role === "ACCOUNTANT" ? "محاسب" : "سائق"} | {person.passwordChangeRequired ? "بانتظار تغيير كلمة المرور" : "تم تغيير كلمة المرور"}{person.disabledAt ? " | معطّل" : ""}</p><button type="button" disabled={busy} onClick={() => void setDisabled(person, !person.disabledAt)} className="mt-2 rounded border px-4 py-2 disabled:opacity-50">{person.disabledAt ? "إعادة تفعيل" : "تعطيل الحساب"}</button></li>)}</ul>}</section>
   </main>;
 }

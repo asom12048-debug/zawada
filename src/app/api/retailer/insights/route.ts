@@ -13,7 +13,7 @@ export async function GET(request: Request) {
     for (let index = 0; index < 29; index += 1) earliestActivityDay = previousBusinessDateKey(earliestActivityDay);
     const [orders, today, wallet, activityDays] = await Promise.all([
       prisma.order.findMany({ where: { retailerId: store.id }, select: { id: true, createdAt: true, items: { select: { productId: true, quantity: true, product: { select: { name: true, unitSize: true, isActive: true } } } } }, orderBy: { createdAt: "desc" }, take: 8 }),
-      prisma.order.aggregate({ where: { retailerId: store.id, createdAt: { gte: startOfBusinessDay() } }, _sum: { finalPayableCod: true }, _count: true }),
+      prisma.order.aggregate({ where: { retailerId: store.id, status: { not: "POSTPONED_CLOSED" }, createdAt: { gte: startOfBusinessDay() } }, _sum: { finalPayableCod: true }, _count: true }),
       unlockedReward(store.id),
       prisma.$queryRaw<{ day: string }[]>`
         SELECT DISTINCT to_char(("createdAt" AT TIME ZONE 'Asia/Hebron')::date, 'YYYY-MM-DD') AS day

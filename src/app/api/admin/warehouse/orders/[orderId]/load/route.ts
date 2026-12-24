@@ -33,7 +33,7 @@ export async function POST(request: Request, context: { params: Promise<{ orderI
         if (fulfillment.status !== "PICKED") throw new HttpError(409, "INVALID_STATE");
         const order = await tx.order.findUniqueOrThrow({ where: { id: orderId }, select: { status: true, shiftId: true, items: { select: { id: true, productId: true, quantity: true } } } });
         if (order.status !== "PENDING_PROCUREMENT" || order.shiftId) throw new HttpError(409, "ORDER_ASSIGNMENT_CONFLICT");
-        const driver = await tx.user.findFirst({ where: { id: input.driverId, role: "DRIVER" }, select: { id: true } });
+        const driver = await tx.user.findFirst({ where: { id: input.driverId, role: "DRIVER", disabledAt: null }, select: { id: true } });
         if (!driver) throw new HttpError(400, "INVALID_DRIVER");
         const warehouse = await tx.warehouse.findFirst({ where: { id: input.warehouseId, status: "ACTIVE" }, select: { id: true } });
         if (!warehouse) throw new HttpError(400, "INVALID_WAREHOUSE");

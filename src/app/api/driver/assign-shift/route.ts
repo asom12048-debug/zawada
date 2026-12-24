@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     }
     const input = schema.parse(await request.json());
     const result = await withTransactionRetry(() => prisma.$transaction(async tx => {
-      const driver = await tx.user.findFirst({ where: { id: input.driverId, role: "DRIVER" }, select: { id: true } });
+      const driver = await tx.user.findFirst({ where: { id: input.driverId, role: "DRIVER", disabledAt: null }, select: { id: true } });
       if (!driver) throw new HttpError(400, "INVALID_DRIVER");
 
       // A previous assignment may have committed while its HTTP response was lost.
