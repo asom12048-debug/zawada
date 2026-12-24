@@ -11,13 +11,13 @@ export const apiErrorSchema = z.object({
   requestId: requestIdSchema,
 }).strict();
 
-export const apiSuccessSchema = <T extends z.ZodTypeAny>(data: T) => z.object({
+export const apiSuccessSchema = <T extends z.ZodType>(data: T) => z.object({
   ok: z.literal(true),
   data,
   requestId: requestIdSchema,
 }).strict();
 
-export const apiEnvelopeSchema = <T extends z.ZodTypeAny>(data: T) =>
+export const apiEnvelopeSchema = <T extends z.ZodType>(data: T) =>
   z.discriminatedUnion("ok", [apiSuccessSchema(data), apiErrorSchema]);
 
 export type ApiError = z.infer<typeof apiErrorSchema>;
