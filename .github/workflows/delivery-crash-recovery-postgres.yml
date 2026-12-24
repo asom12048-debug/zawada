@@ -1,0 +1,50 @@
+name: Delivery process crash recovery PostgreSQL
+on:
+  pull_request:
+    paths:
+      - "tests/integration/delivery-crash-recovery-postgres.test.ts"
+      - "tests/integration/delivery-crash-recovery-worker.ts"
+      - "src/lib/confirm-order-delivery.ts"
+      - "prisma/**"
+      - ".github/workflows/delivery-crash-recovery-postgres.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tests/integration/delivery-crash-recovery-postgres.test.ts"
+      - "tests/integration/delivery-crash-recovery-worker.ts"
+      - "src/lib/confirm-order-delivery.ts"
+      - "prisma/**"
+      - ".github/workflows/delivery-crash-recovery-postgres.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  delivery-crash-recovery:
+    name: Delivery collection SIGKILL rollback and replay / PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/zawada_delivery_crash_test?schema=public
+      RUN_DB_TESTS: "true"
+      AUTH_SECRET: ci-only-not-for-production
+      AUTH_TRUST_HOST: "true"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start isolated native PostgreSQL
+        run: bash scripts/ci-start-postgres.sh zawada_delivery_crash_test
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run db:schema:merge
+      - run: npm run db:generate
+      - run: npm run db:deploy
+      - name: Run delivery process-crash recovery tests (must not skip)
+        run: |
+          test "$RUN_DB_TESTS" = true
+          npx vitest run tests/integration/delivery-crash-recovery-postgres.test.ts --reporter=verbose
+      - name: PostgreSQL logs on failure
+        if: failure()
+        run: sudo journalctl -u postgresql --no-pager -n 100 || true
