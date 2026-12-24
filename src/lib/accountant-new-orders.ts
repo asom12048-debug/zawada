@@ -1,5 +1,6 @@
 import { requireRole } from "@/lib/authorize";
 import { prisma } from "@/lib/prisma";
+import { accountantStoreScope } from "@/lib/accountant-store-access";
 
 const PAGE_SIZE = 25;
 export function newOrdersPage(value: unknown) {
@@ -8,10 +9,10 @@ export function newOrdersPage(value: unknown) {
 }
 
 export async function loadAccountantNewOrders(value: unknown) {
- await requireRole(["ADMIN", "ACCOUNTANT"]);
+ const scope = await accountantStoreScope();
  const page = newOrdersPage(value);
  const rows = await prisma.order.findMany({
-  where: { status: { in: ["PENDING_PROCUREMENT", "LOADED_ON_VEHICLE"] } },
+  where: { status: { in: ["PENDING_PROCUREMENT", "LOADED_ON_VEHICLE"] }, ...(!scope.isAdmin ? { retailerId: { in: scope.retailerStoreIds } } : {}) },
   select: { id: true, status: true, createdAt: true, finalPayableCod: true, retailer: { select: { shopName: true } } },
   orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   skip: (page - 1) * PAGE_SIZE,
