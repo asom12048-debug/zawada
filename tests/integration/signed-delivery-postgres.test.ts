@@ -10,6 +10,7 @@ import { POST as pick } from "../../src/app/api/admin/warehouse/orders/[orderId]
 import { POST as load } from "../../src/app/api/admin/warehouse/orders/[orderId]/load/route";
 import { POST as assign } from "../../src/app/api/driver/assign-shift/route";
 import { POST as confirm } from "../../src/app/api/driver/confirm-delivery/route";
+import { POST as adminDeliver } from "../../src/app/api/admin/warehouse/orders/[orderId]/deliver/route";
 import { GET as download } from "../../src/app/api/admin/warehouse/orders/[orderId]/delivery-signature/route";
 
 const identity = vi.hoisted(() => ({ user: null as { id: string; role: UserRole } | null, audit: vi.fn((request: Request, event: { action: string }) => { void request; void event; return "audit-request"; }) }));
@@ -97,6 +98,37 @@ describeDb("signed delivery from checkout to warehouse-scoped download", () => {
         await rejected(await getSignature(), 404, "DELIVERY_PROOF_NOT_FOUND");
         const png = Buffer.from(["89504e470d0a1a0a0000000d4948445200000001000000010804000000b51c0c02", "0000000b4944415478da6364f80f00010501012718e3660000000049454e44ae426082"].join(""), "hex");
         const proof = { recipientName: "Test recipient", signatureData: `data:image/png;base64,${png.toString("base64")}` };
+        const loadedStop = await tx.deliveryStop.findUniqueOrThrow({ where: { orderId }, include: { deliveredItems: true } });
+        const beforeBalances = await tx.stockBalance.findMany({ where: { warehouseId, productId: product.id }, orderBy: { id: "asc" }, select: { id: true, bucket: true, quantity: true, version: true } });
+        const partialProof = (item: { orderItemId: string; loadedQuantity: number }, deliveredQuantity: number, returnedQuantity: number, damagedQuantity: number) => ({
+          warehouseId,
+          recipientName: "Test recipient",
+          signatureData: proof.signatureData,
+          proofImageData: proof.signatureData,
+          paymentMethod: "CASH" as const,
+          amountCollected: 25,
+          idempotencyKey: randomUUID(),
+          items: [{ orderItemId: item.orderItemId, deliveredQuantity, returnedQuantity, damagedQuantity }],
+        });
+        identity.user = admin;
+        for (const [label, quantities] of [
+          ["returned units", [0, 1, 0]],
+          ["damaged units", [0, 0, 1]],
+          ["unaccounted partial quantity", [0, 0, 0]],
+        ] as const) {
+          const item = loadedStop.deliveredItems[0];
+          const response = await adminDeliver(post(`${path}/deliver`, partialProof(item, ...quantities)), context);
+          await rejected(response, 409, "FULL_DELIVERY_REQUIRED");
+          expect(await tx.stockBalance.findMany({ where: { warehouseId, productId: product.id }, orderBy: { id: "asc" }, select: { id: true, bucket: true, quantity: true, version: true } })).toEqual(beforeBalances);
+          expect(await tx.stockMovement.count({ where: { referenceId: loadedStop.id, type: "DELIVERY" } })).toBe(0);
+          expect(await tx.cashTransaction.count({ where: { shiftId } })).toBe(0);
+          expect((await tx.order.findUniqueOrThrow({ where: { id: orderId } })).status).toBe("LOADED_ON_VEHICLE");
+          expect((await tx.orderFulfillment.findUniqueOrThrow({ where: { orderId } })).status).toBe("LOADED");
+          const unchangedStop = await tx.deliveryStop.findUniqueOrThrow({ where: { orderId }, include: { deliveredItems: true } });
+          expect(unchangedStop.status).toBe("LOADED");
+          expect(unchangedStop.deliveredItems[0]).toMatchObject({ deliveredQuantity: 0, returnedQuantity: 0, damagedQuantity: 0 });
+          expect(label).toBeTruthy();
+        }
         const base = { orderId, cashCollected: 25, idempotencyKey: randomUUID() };
         const submit = (body: object) => confirm(post("/api/driver/confirm-delivery", body));
         identity.user = other;
