@@ -67,8 +67,22 @@ describeDb("atomic stock balance increment with nullable lots / PostgreSQL", () 
       await run(null, 2, "AVAILABLE");
       await run(null, 10, "RESERVED");
       await run(null, 20, "PICKED");
+      const lot = await db!.inventoryLot.create({ data: { warehouseId: warehouse.id, productId: product.id, lotNumber: `LOT-${tag}`, unitCost: 1 } });
+      await run(lot.id, 2, "AVAILABLE");
+      await expect(withTransactionRetry(
+        () => db!.$transaction(tx => incrementStockBalance(tx, {
+          warehouseId: `wrong-${warehouse.id}`,
+          locationId: location.id,
+          productId: product.id,
+          lotId: null,
+          bucket: "AVAILABLE",
+          quantity: 1,
+        }), { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }),
+        { maxAttempts: 3, baseDelayMs: 1, jitterMs: 0 },
+      )).rejects.toThrow("STOCK_BALANCE_IDENTITY_CONFLICT");
     } finally {
       await db!.stockBalance.deleteMany({ where: { warehouseId: warehouse.id } });
+      await db!.inventoryLot.deleteMany({ where: { warehouseId: warehouse.id } });
       await db!.warehouseLocation.deleteMany({ where: { warehouseId: warehouse.id } });
       await db!.warehouse.delete({ where: { id: warehouse.id } });
       await db!.product.delete({ where: { id: product.id } });
