@@ -2,9 +2,11 @@
 
 PostgreSQL ordinary UNIQUE constraints permit multiple NULL values. The schema's existing unique identities for `StockBalance(locationId, productId, lotId, bucket)`, `FulfillmentAllocation(fulfillmentId, orderItemId, locationId, lotId)`, and `CycleCountLine(cycleCountId, locationId, productId, lotId)` therefore do not by themselves guarantee one logical row when `lotId IS NULL`.
 
-## Implemented on the review branch
+## Implemented on `main` — production rollout still gated
 
-The draft change adds migration `20261224090000_null_lot_unique_not_distinct`. It:
+PR #165 merged the migration and atomic runtime helper into `main` in commit `57fd05d33a958b8bfceece8843d90bcf6e85a690` on 2026-12-24. All 27 GitHub checks on the merge commit passed. CI exercises a clean disposable PostgreSQL database; it does not inspect production data or authorize deployment.
+
+The migration `20261224090000_null_lot_unique_not_distinct`:
 
 - Requires PostgreSQL 15 or newer.
 - Fails before creating indexes if duplicate NULL-lot identities exist in any of the three tables.
@@ -13,7 +15,7 @@ The draft change adds migration `20261224090000_null_lot_unique_not_distinct`. I
 
 The runtime helper `src/lib/stock-balance.ts` is changed from read-then-write to a single PostgreSQL `INSERT ... ON CONFLICT ... DO UPDATE ... RETURNING`. The operation increments quantity and version atomically, updates `updatedAt`, returns the exact pre-increment quantity for the stock movement ledger, and rejects a conflicting warehouse identity. The NULL-lot arbiter index is a required dependency: do not deploy the helper without the migration.
 
-This change is on a draft PR and has **not** been merged or applied to production.
+The code is merged on `main`; it has **not** been applied to production. Do not deploy the migration until the mandatory read-only preflight, data reconciliation if needed, backup/restore rehearsal, and warehouse/data-owner approval below are complete.
 
 ## Mandatory read-only preflight
 
