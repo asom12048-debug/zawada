@@ -37,8 +37,8 @@
 
 - الإصدار:
 - Git commit:
-- Image repository:
-- Immutable image digest:
+- Release artifact location:
+- Release artifact checksum:
 - Staging URL:
 - Production URL:
 - نافذة الإطلاق:
@@ -56,7 +56,7 @@
 | INF-02 | Secrets | الأسرار محفوظة في secret manager | production | غير مثبت |  |  |  |  |
 | INF-03 | Database | فصل runtime وmigration roles | staging/production | غير مثبت |  |  |  |  |
 | INF-04 | Database | TLS موثوق مع hostname verification | staging/production | غير مثبت |  |  |  |  |
-| INF-05 | Delivery | staging يستخدم image digest المرشح | staging | غير مثبت |  |  |  |  |
+| INF-05 | Delivery | staging يستخدم release artifact checksum المرشح | staging | غير مثبت |  |  |  |  |
 | INF-06 | Journeys | رحلات الأدوار الحرجة ناجحة | staging | غير مثبت |  |  |  |  |
 | INF-07 | Security | distributed rate limiting فعال | staging/production | غير مثبت |  |  |  |  |
 | INF-08 | Observability | logs وmetrics وalerts فعالة | production | غير مثبت |  |  |  |  |
@@ -129,15 +129,15 @@
 - وقت الالتقاط UTC:
 - المراجع:
 
-## INF-05: تطابق صورة staging والإنتاج
+## INF-05: تطابق حزمة إصدار staging والإنتاج
 
 - Git commit:
-- image tag:
-- immutable digest:
+- release artifact ID:
+- artifact checksum:
 - staging deployment ID:
 - رابط نشر staging:
-- [ ] تم النشر باستخدام digest وليس tag متغيرًا فقط.
-- [ ] لم يُعاد بناء الصورة بين staging وقرار الإنتاج.
+- [ ] تم نشر حزمة الإصدار المحددة ببصمة checksum، دون إعادة بناء.
+- [ ] لم يُعاد بناء حزمة الإصدار بين staging وقرار الإنتاج.
 - [ ] digest يطابق commit المرشح.
 - وقت الالتقاط UTC:
 - المراجع:
@@ -310,7 +310,7 @@
 - وقت الإطلاق UTC:
 - deployment ID:
 - commit:
-- image digest:
+- release artifact checksum:
 - migration result:
 - readiness result:
 - smoke test result:
