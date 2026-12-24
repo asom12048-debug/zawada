@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { apiSuccess } from "@/lib/api-response";
 import { apiError, HttpError, requireRole } from "@/lib/authorize";
 import { prisma } from "@/lib/prisma";
+import { isPrismaCode, withTransactionRetry } from "@/lib/prisma-errors";
 import { securityAudit } from "@/lib/security-audit";
 import { hasUnitCostPrecision } from "@/lib/money-precision";
 import { endOfBusinessDateKey } from "@/lib/business-calendar";
@@ -38,7 +39,7 @@ export async function POST(request: Request) {
     const input = schema.parse(await request.json());
     const duplicateProducts = new Set(input.lines.map(line => `${line.productId}\0${line.lotNumber}`));
     if (duplicateProducts.size !== input.lines.length) throw new HttpError(400, "DUPLICATE_RECEIPT_LINE");
-    const result = await prisma.$transaction(async transaction => {
+    const result = await withTransactionRetry(() => prisma.$transaction(async transaction => {
       const existing = await transaction.goodsReceipt.findUnique({ where: { idempotencyKey: input.idempotencyKey }, select: receiptResult });
       if (existing) {
         if (existing.items.some(item => item.lot === null)) throw new HttpError(409, "IDEMPOTENCY_KEY_CONFLICT");
@@ -81,8 +82,11 @@ export async function POST(request: Request) {
         }
       }
       return { receipt, replayed: false as const };
-    }, { isolationLevel: "Serializable" });
+    }, { isolationLevel: "Serializable" }));
     securityAudit(request, { action: "GOODS_RECEIPT_POST", result: result.replayed ? "REPLAY" : "SUCCESS", actorId: session.user.id, actorRole: session.user.role, resourceType: "GoodsReceipt", resourceId: result.receipt.id, metadata: { warehouseId: input.warehouseId, supplierId: input.supplierId, lineCount: input.lines.length } });
     return apiSuccess({ id: result.receipt.id, number: result.receipt.number, status: result.receipt.status, replayed: result.replayed }, { request, status: result.replayed ? 200 : 201 });
-  } catch (error) { return apiError(error, request); }
+  } catch (error) {
+    if (isPrismaCode(error, "P2034")) return apiError(new HttpError(409, "GOODS_RECEIPT_CONFLICT_RETRY"), request);
+    return apiError(error, request);
+  }
 }
