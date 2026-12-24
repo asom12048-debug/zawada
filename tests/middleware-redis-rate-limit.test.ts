@@ -12,12 +12,12 @@ const saved = {
   url: process.env.DISTRIBUTED_RATE_LIMIT_REST_URL,
   token: process.env.DISTRIBUTED_RATE_LIMIT_REST_TOKEN,
 };
-function request(path = '/api/auth/signin', ip: string | null = '203.0.113.9', spoofed?: string) {
+function request(path = '/api/auth/signin', ip: string | null = '203.0.113.9', spoofed?: string, method = 'POST') {
   const headers = new Headers();
   if (ip !== null) headers.set('x-real-ip', ip);
   if (spoofed) headers.set('x-forwarded-for', spoofed);
   const url = new URL(path, ['https:', '', 'example.test'].join('/'));
-  return new NextRequest(url, { method: 'POST', headers });
+  return new NextRequest(url, { method, headers });
 }
 
 describe('provider-neutral rate-limit middleware enforcement', () => {
@@ -49,6 +49,21 @@ describe('provider-neutral rate-limit middleware enforcement', () => {
     expect(response.headers.get('Retry-After')).toBe('42');
     expect(response.headers.get('Cache-Control')).toBe('no-store');
     expect(mocks.check).toHaveBeenCalledWith(expect.objectContaining({ identity: '203.0.113.9', scope: 'auth', limit: 20 }));
+  });
+
+  it('applies the shared limiter to Next.js Server Action POSTs on page routes', async () => {
+    mocks.check.mockResolvedValueOnce({ allowed: false, retryAfter: 17, count: 121 });
+    const response = await middleware(request('/admin/inventory'));
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Retry-After')).toBe('17');
+    expect(mocks.check).toHaveBeenCalledWith(expect.objectContaining({ identity: '203.0.113.9', scope: 'mutation', limit: 120 }));
+    expect(mocks.getToken).not.toHaveBeenCalled();
+  });
+
+  it('does not rate-limit safe GET requests to page routes', async () => {
+    const response = await middleware(request('/admin/inventory', '203.0.113.9', undefined, 'GET'));
+    expect(mocks.check).not.toHaveBeenCalled();
+    expect(response.status).toBe(307);
   });
 
   it('fails closed with 503 if the configured provider is unavailable', async () => {
