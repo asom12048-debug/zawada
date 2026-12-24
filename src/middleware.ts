@@ -3,7 +3,11 @@ import { getToken } from "next-auth/jwt";
 import { checkDistributedRateLimit } from "./lib/distributed-rate-limit.mjs";
 import { isValidClientIp } from "./lib/trusted-client-ip.mjs";
 
-const PUBLIC = ["/login", "/api/auth", "/api/health", "/api/public-product-media", "/products", "/_next", "/favicon.ico", "/zawada-mark.svg", "/zawada-mobile.svg", "/robots.txt", "/sitemap.xml"];
+const PUBLIC = ["/login", "/api/auth", "/api/health", "/api/public-product-media", "/products",
+  // Informational only: self-service registration and recovery stay disabled in their actions.
+  "/register", "/forgot-password", "/reset-password",
+  // Guarded by a single-use 32-character activation token inside the action.
+  "/activate-shop", "/_next", "/favicon.ico", "/zawada-mark.svg", "/zawada-mobile.svg", "/robots.txt", "/sitemap.xml"];
 const E2E_ONLY_PUBLIC = ["/shell-e2e", "/catalog-e2e", "/api/products"];
 const WINDOW_MS = 60_000;
 const buckets = new Map<string, { count: number; resetAt: number }>();
