@@ -11,11 +11,11 @@ test("Prisma generation uses the standard project CLI without a private mirror",
     readFile(".env.example", "utf8"),
   ]);
   const scripts = JSON.parse(pkg).scripts;
-  assert.match(scripts["db:generate"], /scripts\\/prisma-client\\.mjs generate/);
+  assert.ok(scripts["db:generate"].includes("scripts/prisma-client.mjs generate"));
   assert.equal(scripts["db:generate:mirror"], undefined);
   assert.equal(scripts["db:generate:dry-run"], undefined);
   assert.doesNotMatch(prismaConfig, /PRISMA_ENGINES_MIRROR/);
-  assert.match(generator, /node_modules\\/prisma\\/build\\/index\\.js/);
+  assert.ok(generator.includes("node_modules/prisma/build/index.js"));
   assert.doesNotMatch(envExample, /PRISMA_ENGINES_MIRROR/);
 });
 
@@ -26,12 +26,12 @@ test("Prisma configuration delegates datasource selection to the isolated databa
     readFile("scripts/prisma-client.mjs", "utf8"),
   ]);
 
-  assert.match(config, /import\\s*\\{\\s*resolvePrismaConfigDatabaseUrl\\s*\\}\\s*from\\s*["']\\.\\/scripts\\/database-env\\.mjs["']/);
-  assert.match(config, /url:\\s*resolvePrismaConfigDatabaseUrl\\(\\)/);
-  assert.doesNotMatch(config, /process\\.env\\.DATABASE_URL/);
-  assert.match(schema, /provider\\s*=\\s*"postgresql"/);
-  assert.match(schema, /output\\s*=\\s*"\\.\\.\\/src\\/generated\\/prisma"/);
-  assert.match(clientScript, /\\.client-manifest\\.json/);
+  assert.ok(config.includes('import { resolvePrismaConfigDatabaseUrl } from "./scripts/database-env.mjs";'));
+  assert.ok(config.includes("url: resolvePrismaConfigDatabaseUrl()"));
+  assert.ok(!config.includes("process.env.DATABASE_URL"));
+  assert.ok(schema.includes('provider = "postgresql"'));
+  assert.ok(schema.includes('output   = "../src/generated/prisma"'));
+  assert.ok(clientScript.includes(".client-manifest.json"));
 
   assert.equal(
     resolvePrismaConfigDatabaseUrl({
