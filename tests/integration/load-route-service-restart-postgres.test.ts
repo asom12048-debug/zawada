@@ -152,7 +152,7 @@ function call(handler: typeof reserve, orderId: string, body: object) {
       expect(failedResponse.status).not.toBe(200);
       loadState.onPaused = undefined;
       loadState.release = undefined;
-      await routeDatabase.$disconnect().catch(() => undefined);
+      await routeDatabase?.$disconnect().catch(() => undefined);
       routeDatabase = makeClient();
       loadState.routeDatabase = routeDatabase;
 
