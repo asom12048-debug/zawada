@@ -185,8 +185,12 @@ function call(handler: typeof reserve, orderId: string, body: object) {
       expect(balancesAfterRollback.find(row => row.bucket === "PICKED")?.quantity).toBe(4);
       expect(balancesAfterRollback.find(row => row.bucket === "LOADED")?.quantity ?? 0).toBe(0);
 
-      const retry = await call(load, order.id, { warehouseId: warehouse.id, driverId: driver.id, idempotencyKey: keys.load });
-      expect(retry.status).toBe(200);
+      // The LOAD transaction commits, but deliberately discard its HTTP response
+      // to model a transport/worker response loss after the durable commit.
+      await call(load, order.id, { warehouseId: warehouse.id, driverId: driver.id, idempotencyKey: keys.load });
+      expect((await db().orderFulfillment.findUniqueOrThrow({ where: { orderId: order.id } })).status).toBe("LOADED");
+      expect(await db().deliveryRun.count({ where: { warehouseId: warehouse.id } })).toBe(1);
+
       const replay = await call(load, order.id, { warehouseId: warehouse.id, driverId: driver.id, idempotencyKey: keys.load });
       expect(replay.status).toBe(200);
       const replayBody = await replay.json() as { data?: { replayed?: boolean } };
