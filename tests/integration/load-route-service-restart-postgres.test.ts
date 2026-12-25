@@ -69,6 +69,11 @@ let database = enabled ? makeClient() : undefined;
 let routeDatabase: PrismaClient | undefined;
 const db = () => database!;
 
+function releaseLoadTransaction() {
+  const release = loadState.release as (() => void) | undefined;
+  release?.();
+}
+
 function handleExpectedPostgresRestartError(error: Error) {
   const code = (error as Error & { code?: string }).code;
   if (code === "57P01" || error.message.includes("terminating connection due to administrator command")) return;
@@ -150,7 +155,7 @@ function call(handler: typeof reserve, orderId: string, body: object) {
       await prepared;
       await restartPostgresAndReconnect();
       loadState.pause = false;
-      loadState.release?.();
+      releaseLoadTransaction();
       let responseTimer: NodeJS.Timeout;
       const failedResponse = await Promise.race([
         interrupted,
@@ -207,7 +212,7 @@ function call(handler: typeof reserve, orderId: string, body: object) {
     } finally {
       loadState.pause = false;
       loadState.onPaused = undefined;
-      loadState.release?.();
+      releaseLoadTransaction();
       loadState.release = undefined;
       await routeDatabase?.$disconnect().catch(() => undefined);
       await db().$executeRaw`DELETE FROM "ReservationIdempotency" WHERE "orderId" = ${order.id}`;
