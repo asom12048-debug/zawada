@@ -4,6 +4,7 @@ on:
     paths:
       - "tests/integration/crash-recovery-postgres.test.ts"
       - "tests/integration/crash-recovery-worker.ts"
+      - "tests/integration/postgres-service-restart-durability.test.ts"
       - "src/app/api/accountant/zero-out-shift/route.ts"
       - "prisma/**"
       - ".github/workflows/crash-recovery-postgres.yml"
@@ -12,6 +13,7 @@ on:
     paths:
       - "tests/integration/crash-recovery-postgres.test.ts"
       - "tests/integration/crash-recovery-worker.ts"
+      - "tests/integration/postgres-service-restart-durability.test.ts"
       - "src/app/api/accountant/zero-out-shift/route.ts"
       - "prisma/**"
       - ".github/workflows/crash-recovery-postgres.yml"
@@ -26,6 +28,7 @@ jobs:
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/zawada_crash_recovery_test?schema=public
       RUN_DB_TESTS: "true"
+      RUN_DB_SERVICE_RESTART_TESTS: "true"
       AUTH_SECRET: ci-only-not-for-production
       AUTH_TRUST_HOST: "true"
       CI: "true"
@@ -45,6 +48,10 @@ jobs:
         run: |
           test "$RUN_DB_TESTS" = true
           npx vitest run tests/integration/crash-recovery-postgres.test.ts --reporter=verbose
+      - name: Run PostgreSQL service restart durability tests (must not skip)
+        run: |
+          test "$RUN_DB_SERVICE_RESTART_TESTS" = true
+          npx vitest run tests/integration/postgres-service-restart-durability.test.ts --reporter=verbose
       - name: PostgreSQL logs on failure
         if: failure()
         run: sudo journalctl -u postgresql --no-pager -n 100 || true
