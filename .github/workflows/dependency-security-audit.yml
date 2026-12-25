@@ -2,16 +2,8 @@ name: Production dependency security audit
 
 on:
   pull_request:
-    paths:
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/dependency-security-audit.yml"
   push:
     branches: [main]
-    paths:
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/dependency-security-audit.yml"
   workflow_dispatch:
 
 permissions:
