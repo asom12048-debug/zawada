@@ -2,12 +2,12 @@ import { randomUUID } from "node:crypto";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { PrismaClient } from "@/generated/prisma/client";
+import { PrismaClient, type Prisma } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 
 const authState = vi.hoisted(() => ({ userId: "" }));
 const loadState = vi.hoisted(() => ({
-  routeDatabase: undefined as any,
+  routeDatabase: undefined as unknown,
   pause: false,
   onPaused: undefined as (() => void) | undefined,
   release: undefined as (() => void) | undefined,
@@ -17,7 +17,10 @@ vi.mock("@/auth", () => ({ authOptions: {} }));
 vi.mock("next-auth", () => ({ getServerSession: async () => ({ user: { id: authState.userId, role: "ADMIN" } }) }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    $transaction: (work: (tx: any) => Promise<any>, options?: any) => loadState.routeDatabase!.$transaction(async (tx: any) => {
+    $transaction: (work: (tx: Prisma.TransactionClient) => Promise<unknown>, options?: { isolationLevel?: Prisma.TransactionIsolationLevel }) => {
+      const client = loadState.routeDatabase as PrismaClient | undefined;
+      if (!client) throw new Error("LOAD route test database is not initialized");
+      return client.$transaction(async (tx: Prisma.TransactionClient) => {
       if (!loadState.pause) return work(tx);
       const pausedTx = new Proxy(tx, {
         get(target, key, receiver) {
@@ -27,8 +30,8 @@ vi.mock("@/lib/prisma", () => ({
             get(model, operation, modelReceiver) {
               const original = Reflect.get(model, operation, modelReceiver);
               if (operation !== "createMany") return original;
-              return async (...args: any[]) => {
-                await Reflect.apply(original, model, args);
+              return async (...args: unknown[]) => {
+                await Reflect.apply(original as (...values: unknown[]) => unknown, model, args);
                 await new Promise<void>(resolve => {
                   loadState.release = resolve;
                   loadState.onPaused?.();
@@ -40,7 +43,8 @@ vi.mock("@/lib/prisma", () => ({
         },
       });
       return work(pausedTx);
-    }, options),
+      }, options);
+    },
   },
 }));
 
