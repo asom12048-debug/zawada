@@ -5,6 +5,8 @@ on:
       - "tests/integration/crash-recovery-postgres.test.ts"
       - "tests/integration/crash-recovery-worker.ts"
       - "tests/integration/postgres-service-restart-durability.test.ts"
+      - "tests/integration/unified-reservation-service-restart-worker.ts"
+      - "tests/integration/load-route-service-restart-postgres.test.ts"
       - "src/app/api/accountant/zero-out-shift/route.ts"
       - "prisma/**"
       - ".github/workflows/crash-recovery-postgres.yml"
@@ -14,6 +16,8 @@ on:
       - "tests/integration/crash-recovery-postgres.test.ts"
       - "tests/integration/crash-recovery-worker.ts"
       - "tests/integration/postgres-service-restart-durability.test.ts"
+      - "tests/integration/unified-reservation-service-restart-worker.ts"
+      - "tests/integration/load-route-service-restart-postgres.test.ts"
       - "src/app/api/accountant/zero-out-shift/route.ts"
       - "prisma/**"
       - ".github/workflows/crash-recovery-postgres.yml"
@@ -52,6 +56,7 @@ jobs:
         run: |
           test "$RUN_DB_SERVICE_RESTART_TESTS" = true
           npx vitest run tests/integration/postgres-service-restart-durability.test.ts --reporter=verbose
+          npx vitest run tests/integration/load-route-service-restart-postgres.test.ts --reporter=verbose
       - name: PostgreSQL logs on failure
         if: failure()
         run: sudo journalctl -u postgresql --no-pager -n 100 || true
