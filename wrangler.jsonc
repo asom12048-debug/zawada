@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "zawada",
+  "main": "cloudflare/worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "durable_objects": { "bindings": [{ "name": "APP", "class_name": "ZawadaApp" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ZawadaApp"] }],
+  "vars": {
+    "NODE_ENV": "production",
+    "DISTRIBUTED_RATE_LIMIT_ENABLED": "true",
+    "RATE_LIMIT_TRUSTED_PROXY": "true"
+  },
+  // Replace with the id printed by `wrangler hyperdrive create` (the deploy workflow does this).
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "REPLACE_WITH_HYPERDRIVE_ID" }],
+  "observability": { "enabled": true }
+}
