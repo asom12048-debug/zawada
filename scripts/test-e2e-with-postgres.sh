@@ -54,4 +54,4 @@ until curl --proto http --fail --silent --output /dev/null --max-time 5 "$app_or
   sleep 2
 done
 PUBLIC_SITE_URL="$canonical_origin" AUTH_SECRET="$e2e_auth_secret" AUTH_TRUST_HOST=true RUN_DB_E2E=true PLAYWRIGHT_E2E=1 \
-  node_modules/.bin/playwright test tests/e2e/product-sitemap.spec.ts tests/e2e/postgres-retailer.spec.ts --workers=1
+  node_modules/.bin/playwright test tests/e2e/product-sitemap.spec.ts tests/e2e/postgres-retailer.spec.ts tests/e2e/nextauth-session-revocation-postgres.spec.ts --workers=1
