@@ -200,7 +200,6 @@ describeDb("order journey: receiving to warehouse, driver and accounting", () =>
     const db = state.client;
     if (!db) throw new Error("Missing isolated order database");
     const tag = randomUUID();
-    const retailer = await db.user.create({ data: { role: "RETAILER", name: "Order invariants retailer", email: `order-invariants-${tag}@test.invalid`, passwordHash: "fixture-only" } });
     const supplier = await db.supplier.create({ data: { name: `Order invariants supplier ${tag}` } });
     const product = await db.product.create({ data: { sku: `ORDER-${tag}`, name: "Order invariants product", category: "Test", unitSize: "Unit", supplierId: supplier.id, wholesalePrice: 25, cashbackPercentage: 5 } });
     const makeStore = async (suffix: string, settings: { dailyOrderLimit?: number; orderCooldownMinutes?: number; maxDailySpend?: number; isActive?: boolean; cashbackBalance?: number } = {}) => {
