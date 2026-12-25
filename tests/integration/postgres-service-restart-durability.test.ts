@@ -6,6 +6,9 @@ import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import { PrismaClient, type Prisma } from "@/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { reserveOrderUnified } from "@/modules/inventory/application/unified-reservation";
+import { createPrismaUnifiedTransactionRunner } from "@/modules/inventory/infrastructure/prisma-unified-transaction-runner";
+import { PrismaIdempotentOrdersReservationAdapter } from "@/modules/inventory/infrastructure/prisma-idempotent-orders-reservation-adapter";
 
 const execFileAsync = promisify(execFile);
 const enabled = process.env.RUN_DB_SERVICE_RESTART_TESTS === "true";
