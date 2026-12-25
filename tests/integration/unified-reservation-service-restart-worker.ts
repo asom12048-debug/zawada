@@ -28,7 +28,7 @@ function holdAfterMovement(tx: Prisma.TransactionClient): Prisma.TransactionClie
           const original = Reflect.get(model, operation, modelReceiver) as (...args: unknown[]) => Promise<unknown>;
           if (operation !== "createMany") return original;
           return async (...args: unknown[]) => {
-            const result = await Reflect.apply(original, model, args);
+            await Reflect.apply(original, model, args);
             // Hold the real production transaction open after both movement rows
             // have been written. The parent restarts PostgreSQL before releasing it.
             send({ type: "prepared" });
