@@ -25,7 +25,7 @@ function cloudflareClient(): PrismaClient {
       const connectionString = context?.env.HYPERDRIVE?.connectionString;
       if (!context || !connectionString) throw new Error("HYPERDRIVE binding is required on Cloudflare");
       let client = perRequest.get(context.ctx);
-      if (!client) perRequest.set(context, client = createClient(connectionString, { max: 2, idleTimeoutMillis: 100 }));
+      if (!client) perRequest.set(context.ctx, client = createClient(connectionString, { max: 2, maxUses: 1, idleTimeoutMillis: 100 }));
       const value = Reflect.get(client, property) as unknown;
       return typeof value === "function" ? value.bind(client) : value;
     },
