@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { fork, type ChildProcess } from "node:child_process";
-import { execFile } from "node:child_process";
+import { execFile, fork, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
@@ -32,14 +31,16 @@ async function startWorker(workerPath: string, args: string[], expected: "prepar
     stdio: ["ignore", "ignore", "inherit", "ipc"],
     env: { ...process.env, [commitVariable]: expected === "committed" ? "true" : "false" },
   });
+  let checkpointTimer: NodeJS.Timeout;
   const message = await Promise.race([
     new Promise<{ type: string; message?: string }>((resolve, reject) => {
       child.once("message", value => resolve(value as { type: string; message?: string }));
       child.once("error", reject);
       child.once("exit", (code, signal) => reject(new Error("Fault worker exited before checkpoint: " + code + "/" + signal)));
     }),
-    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Fault worker checkpoint timed out")), 15000)),
+    new Promise<never>((_, reject) => { checkpointTimer = setTimeout(() => reject(new Error("Fault worker checkpoint timed out")), 15000); }),
   ]);
+  clearTimeout(checkpointTimer!);
   if (message.type !== expected) {
     child.kill("SIGKILL");
     throw new Error("Fault worker checkpoint failed: " + (message.message ?? message.type));
@@ -50,11 +51,13 @@ async function startWorker(workerPath: string, args: string[], expected: "prepar
 async function stopWorker(child: ChildProcess) {
   if (child.exitCode !== null || child.signalCode !== null) return;
   const exited = once(child, "exit");
+  let stopTimer: NodeJS.Timeout;
   child.kill("SIGKILL");
   await Promise.race([
     exited,
-    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Fault worker did not stop after PostgreSQL restart")), 5000)),
+    new Promise<never>((_, reject) => { stopTimer = setTimeout(() => reject(new Error("Fault worker did not stop after PostgreSQL restart")), 5000); }),
   ]);
+  clearTimeout(stopTimer!);
 }
 
 async function waitForPostgres() {
@@ -70,13 +73,13 @@ async function waitForPostgres() {
 }
 
 async function restartPostgresAndReconnect() {
-  const [before] = await db().$queryRaw<{ startedAt: Date }[]>\`SELECT pg_postmaster_start_time() AS "startedAt"\`;
+  const [before] = await db().$queryRaw<{ startedAt: Date }[]>`SELECT pg_postmaster_start_time() AS "startedAt"`;
   await db().$disconnect();
   await execFileAsync("sudo", ["pg_ctlcluster", "16", "main", "restart"], { timeout: 45000 });
   await waitForPostgres();
   database = makeDatabase();
   await db().$connect();
-  const [after] = await db().$queryRaw<{ startedAt: Date }[]>\`SELECT pg_postmaster_start_time() AS "startedAt"\`;
+  const [after] = await db().$queryRaw<{ startedAt: Date }[]>`SELECT pg_postmaster_start_time() AS "startedAt"`;
   expect(after.startedAt.getTime()).toBeGreaterThan(before.startedAt.getTime());
 }
 
@@ -156,7 +159,7 @@ async function createDeliveryFixture(amount: number) {
     const [persistedShift, movements, audit] = await Promise.all([
       db().driverShift.findUniqueOrThrow({ where: { id: shift.id } }),
       db().cashTransaction.findMany({ where: { shiftId: shift.id, idempotencyKey: key, type: "CASH_TO_ACCOUNTANT" } }),
-      db().$queryRaw<{ count: bigint }[]>\`SELECT COUNT(*)::bigint AS count FROM "AccountingAudit" WHERE "resourceId" = ${shift.id} AND "action" = 'SHIFT_SETTLED'\`,
+      db().$queryRaw<{ count: bigint }[]>`SELECT COUNT(*)::bigint AS count FROM "AccountingAudit" WHERE "resourceId" = ${shift.id} AND "action" = 'SHIFT_SETTLED'`,
     ]);
     expect(persistedShift.status).toBe("ZEROED_OUT");
     expect(persistedShift.currentCashInHand.toString()).toBe("0");
