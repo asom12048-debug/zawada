@@ -8,7 +8,7 @@ import { expect, test } from "@playwright/test";
 test.skip(process.env.RUN_DB_E2E !== "true", "requires isolated PostgreSQL browser E2E harness");
 
 test("rejects bad credentials and refuses an expired NextAuth JWT", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "chromium-390", "authentication lifecycle runs once per isolated database");
+  test.skip(testInfo.project.name !== "chromium-1280", "authentication lifecycle runs once per isolated database on desktop");
   test.setTimeout(90_000);
   const databaseUrl = process.env.DATABASE_URL;
   const secret = process.env.AUTH_SECRET;
@@ -61,7 +61,7 @@ test("rejects bad credentials and refuses an expired NextAuth JWT", async ({ pag
 });
 
 test("logout clears the NextAuth session cookie and protects the next request", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "chromium-390", "authentication lifecycle runs once per isolated database");
+  test.skip(testInfo.project.name !== "chromium-1280", "authentication lifecycle runs once per isolated database on desktop");
   test.setTimeout(90_000);
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL required for isolated PostgreSQL browser E2E");
@@ -98,7 +98,7 @@ test("logout clears the NextAuth session cookie and protects the next request", 
 });
 
 test("NextAuth cookie is revoked after credential rotation and cannot access admin operations", async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== "chromium-390", "authentication lifecycle runs once per isolated database");
+  test.skip(testInfo.project.name !== "chromium-1280", "authentication lifecycle runs once per isolated database on desktop");
   test.setTimeout(90_000);
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) throw new Error("DATABASE_URL required for isolated PostgreSQL E2E");
