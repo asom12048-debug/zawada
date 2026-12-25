@@ -195,4 +195,103 @@ describeDb("order journey: receiving to warehouse, driver and accounting", () =>
     expect(await db.cashTransaction.count({ where: { shiftId, type: "CASH_TO_ACCOUNTANT" } })).toBe(1);
     expect((await db.driverShift.findUniqueOrThrow({ where: { id: shiftId } })).status).toBe("ZEROED_OUT");
   }, 45_000);
+
+  it("enforces order creation idempotency, eligibility, spend limits and atomic cashback under PostgreSQL concurrency", async () => {
+    const db = state.client;
+    if (!db) throw new Error("Missing isolated order database");
+    const tag = randomUUID();
+    const retailer = await db.user.create({ data: { role: "RETAILER", name: "Order invariants retailer", email: `order-invariants-${tag}@test.invalid`, passwordHash: "fixture-only" } });
+    const supplier = await db.supplier.create({ data: { name: `Order invariants supplier ${tag}` } });
+    const product = await db.product.create({ data: { sku: `ORDER-${tag}`, name: "Order invariants product", category: "Test", unitSize: "Unit", supplierId: supplier.id, wholesalePrice: 25, cashbackPercentage: 5 } });
+    const makeStore = async (suffix: string, settings: { dailyOrderLimit?: number; orderCooldownMinutes?: number; maxDailySpend?: number; isActive?: boolean; cashbackBalance?: number } = {}) => {
+      const owner = await db.user.create({ data: { role: "RETAILER", name: suffix, email: `${suffix}-${tag}@test.invalid`, passwordHash: "fixture-only" } });
+      const store = await db.retailerStore.create({ data: { ownerId: owner.id, shopName: suffix, city: "Test", zone: "Test", ...settings } });
+      return { owner, store };
+    };
+    const post = (payload: unknown) => order(request("/api/orders", payload));
+    const expectFailure = async (response: Response, status: number, code: string) => {
+      const body = await response.json();
+      expect(response.status, JSON.stringify(body)).toBe(status);
+      expect(body).toMatchObject({ ok: false, error: { code } });
+    };
+    const checkout = (idempotencyKey: string, quantity = 1, redeemCashback = false) => ({
+      idempotencyKey, items: [{ productId: product.id, quantity }], redeemCashback,
+    });
+
+    // Same-key replay is stable; changed intent and cross-retailer replay are rejected.
+    const primary = await makeStore("Primary", { dailyOrderLimit: 5, orderCooldownMinutes: 10 });
+    state.id = primary.owner.id;
+    state.role = "RETAILER";
+    const firstPayload = checkout(randomUUID());
+    const first = await data<{ order: { id: string }; replayed: boolean }>(await post(firstPayload), 201);
+    expect(first.replayed).toBe(false);
+    const replay = await data<{ order: { id: string }; replayed: boolean }>(await post(firstPayload), 200);
+    expect(replay).toMatchObject({ order: { id: first.order.id }, replayed: true });
+    await expectFailure(await post(checkout(firstPayload.idempotencyKey, 2)), 409, "IDEMPOTENCY_KEY_CONFLICT");
+    const other = await makeStore("Other retailer", { orderCooldownMinutes: 0 });
+    state.id = other.owner.id;
+    await expectFailure(await post(firstPayload), 409, "IDEMPOTENCY_KEY_CONFLICT");
+
+    // Frequency policy and product validation are evaluated by the real route/use case.
+    state.id = primary.owner.id;
+    await expectFailure(await post(checkout(randomUUID())), 429, "ORDER_COOLDOWN_ACTIVE");
+    await db.retailerStore.update({ where: { id: primary.store.id }, data: { orderCooldownMinutes: 0, dailyOrderLimit: 1 } });
+    await expectFailure(await post(checkout(randomUUID())), 429, "DAILY_ORDER_LIMIT_REACHED");
+    state.id = other.owner.id;
+    await expectFailure(await post({ ...checkout(randomUUID()), items: [{ productId: "ck000000000000000000000000", quantity: 1 }] }), 400, "INVALID_PRODUCT");
+    await expectFailure(await post({ idempotencyKey: randomUUID(), redeemCashback: false, items: [{ productId: product.id, quantity: 1 }, { productId: product.id, quantity: 1 }] }), 400, "DUPLICATE_PRODUCT");
+
+    const inactive = await makeStore("Inactive", { isActive: false, orderCooldownMinutes: 0 });
+    state.id = inactive.owner.id;
+    await expectFailure(await post(checkout(randomUUID())), 403, "RETAILER_STORE_INACTIVE");
+
+    const capped = await makeStore("Spend cap", { maxDailySpend: 20, orderCooldownMinutes: 0 });
+    state.id = capped.owner.id;
+    await expectFailure(await post(checkout(randomUUID())), 422, "DAILY_SPEND_LIMIT_EXCEEDED");
+
+    // An unlocked reward is debited with the order and its immutable ledger row in one transaction.
+    const reward = await makeStore("Reward", { cashbackBalance: 10, orderCooldownMinutes: 0 });
+    await db.$executeRaw`INSERT INTO "RetailerRewardUnlock" ("retailerId", "amount") VALUES (${reward.store.id}, 10)`;
+    state.id = reward.owner.id;
+    const redeemed = await data<{ order: { id: string; redeemedCashback: string; finalPayableCod: string }; replayed: boolean }>(await post(checkout(randomUUID(), 1, true)), 201);
+    expect(redeemed.replayed).toBe(false);
+    expect(Number(redeemed.order.redeemedCashback)).toBe(10);
+    expect(Number(redeemed.order.finalPayableCod)).toBe(15);
+    expect(await db.cashbackLedger.count({ where: { orderId: redeemed.order.id, type: "REDEEMED" } })).toBe(1);
+    const rewardState = await db.$queryRaw<{ amount: string }[]>`SELECT "amount"::text AS amount FROM "RetailerRewardUnlock" WHERE "retailerId" = ${reward.store.id}`;
+    expect(Number(rewardState[0]?.amount)).toBe(0);
+    expect(Number((await db.retailerStore.findUniqueOrThrow({ where: { id: reward.store.id } })).cashbackBalance)).toBe(0);
+
+    // Two distinct orders racing for the same unlocked balance must never overspend it.
+    const concurrent = await makeStore("Concurrent reward", { cashbackBalance: 10, orderCooldownMinutes: 0, dailyOrderLimit: 5 });
+    await db.$executeRaw`INSERT INTO "RetailerRewardUnlock" ("retailerId", "amount") VALUES (${concurrent.store.id}, 10)`;
+    state.id = concurrent.owner.id;
+    const concurrentResponses = await Promise.all([
+      post(checkout(randomUUID(), 1, true)),
+      post(checkout(randomUUID(), 1, true)),
+    ]);
+    const concurrentStatuses = concurrentResponses.map(response => response.status).sort((a, b) => a - b);
+    expect(concurrentStatuses[0]).toBe(201);
+    expect([409, 422]).toContain(concurrentStatuses[1]);
+    expect(await db.order.count({ where: { retailerId: concurrent.store.id } })).toBe(1);
+    expect(await db.cashbackLedger.count({ where: { retailerId: concurrent.store.id, type: "REDEEMED" } })).toBe(1);
+    const concurrentReward = await db.$queryRaw<{ amount: string }[]>`SELECT "amount"::text AS amount FROM "RetailerRewardUnlock" WHERE "retailerId" = ${concurrent.store.id}`;
+    expect(Number(concurrentReward[0]?.amount)).toBe(0);
+
+    // Simultaneous requests with the same idempotency key must resolve to one order.
+    const sameKeyStore = await makeStore("Concurrent same key", { orderCooldownMinutes: 0, dailyOrderLimit: 5 });
+    state.id = sameKeyStore.owner.id;
+    const sameKeyPayload = checkout(randomUUID());
+    const sameKeyResponses = await Promise.all([post(sameKeyPayload), post(sameKeyPayload)]);
+    const sameKeyData = await Promise.all(sameKeyResponses.map(async response => {
+      const body = await response.json();
+      expect([200, 201]).toContain(response.status);
+      expect(body.ok).toBe(true);
+      return body.data as { order: { id: string }; replayed: boolean };
+    }));
+    expect(new Set(sameKeyData.map(result => result.order.id)).size).toBe(1);
+    expect(await db.order.count({ where: { retailerId: sameKeyStore.store.id } })).toBe(1);
+    expect(sameKeyData.filter(result => result.replayed).length).toBe(1);
+  }, 60_000);
+
 });
