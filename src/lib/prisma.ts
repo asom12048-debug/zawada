@@ -1,27 +1,30 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { runtimeDatabaseUrl } from "@/lib/database-env";
 
 // Cloudflare sockets cannot be shared between requests, so there the client is
 // created once per request from the Hyperdrive binding.
-type CloudflareContext = { env: { HYPERDRIVE?: { connectionString: string } } };
-const cloudflareContext = () =>
-  (globalThis as unknown as Record<symbol, CloudflareContext | undefined>)[Symbol.for("__cloudflare-context__")];
+type CloudflareContext = {
+  env: { HYPERDRIVE?: { connectionString: string } };
+  ctx: object;
+};
+const cloudflareContext = (): CloudflareContext => getCloudflareContext() as CloudflareContext;
 const onCloudflare = typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
 
-function createClient(connectionString: string, pool: { max: number; idleTimeoutMillis?: number }) {
+function createClient(connectionString: string, pool: { max: number; maxUses?: number; idleTimeoutMillis?: number }) {
   const adapter = new PrismaPg({ connectionString, connectionTimeoutMillis: 3_000, statement_timeout: 3_000, ...pool });
   return new PrismaClient({ adapter });
 }
 
 function cloudflareClient(): PrismaClient {
-  const perRequest = new WeakMap<CloudflareContext, PrismaClient>();
+  const perRequest = new WeakMap<object, PrismaClient>();
   return new Proxy({} as PrismaClient, {
     get(_target, property) {
       const context = cloudflareContext();
       const connectionString = context?.env.HYPERDRIVE?.connectionString;
       if (!context || !connectionString) throw new Error("HYPERDRIVE binding is required on Cloudflare");
-      let client = perRequest.get(context);
+      let client = perRequest.get(context.ctx);
       if (!client) perRequest.set(context, client = createClient(connectionString, { max: 2, idleTimeoutMillis: 100 }));
       const value = Reflect.get(client, property) as unknown;
       return typeof value === "function" ? value.bind(client) : value;
