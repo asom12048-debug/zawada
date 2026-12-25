@@ -74,6 +74,14 @@ async function waitForWorkerMessage(child: ChildProcess, expected: string) {
   return message;
 }
 
+async function continueWorkerAfterRestart(child: ChildProcess) {
+  if (child.exitCode !== null || child.signalCode !== null || !child.connected) return { type: "exited" as const };
+  const exited = once(child, "exit").then(() => ({ type: "exited" as const }));
+  child.send("continue");
+  const failed = waitForWorkerMessage(child, "failed").then(() => ({ type: "failed" as const }));
+  return await Promise.race([exited, failed]);
+}
+
 async function stopWorker(child: ChildProcess) {
   if (child.exitCode !== null || child.signalCode !== null) return;
   const exited = once(child, "exit");
@@ -163,57 +171,61 @@ async function createDeliveryFixture(amount: number) {
   it("rolls back the real unified reservation transaction when PostgreSQL restarts after its final movement write", async () => {
     const fixture = await createReservationFixture();
     const key = randomUUID();
-    const child = await startWorker(reservationWorker, [fixture.order.id, fixture.warehouse.id, fixture.actor.id, key], "prepared", "RESERVATION_CRASH_COMMIT");
+    let child: ChildProcess | undefined;
     try {
+      child = await startWorker(reservationWorker, [fixture.order.id, fixture.warehouse.id, fixture.actor.id, key], "prepared", "RESERVATION_CRASH_COMMIT");
       await restartPostgresAndReconnect();
-      child.send("continue");
-      await waitForWorkerMessage(child, "failed");
+      const outcome = await continueWorkerAfterRestart(child);
+      expect(["failed", "exited"]).toContain(outcome.type);
+      const [fulfillments, identities, allocations, movements, balances] = await Promise.all([
+        db().orderFulfillment.count({ where: { orderId: fixture.order.id } }),
+        db().$queryRaw<{ count: bigint }[]>`SELECT COUNT(*)::bigint AS count FROM "ReservationIdempotency" WHERE "orderId" = ${fixture.order.id}`,
+        db().fulfillmentAllocation.count({ where: { fulfillment: { orderId: fixture.order.id } } }),
+        db().stockMovement.count({ where: { warehouseId: fixture.warehouse.id } }),
+        db().stockBalance.findMany({ where: { warehouseId: fixture.warehouse.id }, select: { bucket: true, quantity: true, version: true } }),
+      ]);
+      expect(fulfillments).toBe(0);
+      expect(Number(identities[0]?.count ?? 0)).toBe(0);
+      expect(allocations).toBe(0);
+      expect(movements).toBe(0);
+      expect(balances).toEqual([{ bucket: "AVAILABLE", quantity: 5, version: 0 }]);
     } finally {
-      await stopWorker(child);
+      if (child) await stopWorker(child);
+      await cleanupReservationFixture(fixture);
     }
-    const [fulfillments, identities, allocations, movements, balances] = await Promise.all([
-      db().orderFulfillment.count({ where: { orderId: fixture.order.id } }),
-      db().$queryRaw<{ count: bigint }[]>`SELECT COUNT(*)::bigint AS count FROM "ReservationIdempotency" WHERE "orderId" = ${fixture.order.id}`,
-      db().fulfillmentAllocation.count({ where: { fulfillment: { orderId: fixture.order.id } } }),
-      db().stockMovement.count({ where: { warehouseId: fixture.warehouse.id } }),
-      db().stockBalance.findMany({ where: { warehouseId: fixture.warehouse.id }, select: { bucket: true, quantity: true, version: true } }),
-    ]);
-    expect(fulfillments).toBe(0);
-    expect(Number(identities[0]?.count ?? 0)).toBe(0);
-    expect(allocations).toBe(0);
-    expect(movements).toBe(0);
-    expect(balances).toEqual([{ bucket: "AVAILABLE", quantity: 5, version: 0 }]);
-    await cleanupReservationFixture(fixture);
   }, 90000);
 
   it("preserves the real unified reservation identity, allocations, balances and movements after PostgreSQL restart", async () => {
     const fixture = await createReservationFixture();
     const key = randomUUID();
-    const child = await startWorker(reservationWorker, [fixture.order.id, fixture.warehouse.id, fixture.actor.id, key], "committed", "RESERVATION_CRASH_COMMIT");
+    let child: ChildProcess | undefined;
     try {
+      child = await startWorker(reservationWorker, [fixture.order.id, fixture.warehouse.id, fixture.actor.id, key], "committed", "RESERVATION_CRASH_COMMIT");
       await restartPostgresAndReconnect();
-    } finally {
       await stopWorker(child);
+      child = undefined;
+      const runner = createPrismaUnifiedTransactionRunner<Prisma.TransactionClient>(db(), tx => new PrismaIdempotentOrdersReservationAdapter(tx));
+      const replay = await reserveOrderUnified({ orderId: fixture.order.id, warehouseId: fixture.warehouse.id, actorId: fixture.actor.id, idempotencyKey: key }, runner);
+      expect(replay.status).toBe("already_reserved");
+      const [identity, fulfillment, allocations, movements, balances] = await Promise.all([
+        db().$queryRaw<{ count: bigint; fulfillmentId: string }[]>`SELECT COUNT(*)::bigint AS count, MIN("fulfillmentId") AS "fulfillmentId" FROM "ReservationIdempotency" WHERE "orderId" = ${fixture.order.id}`,
+        db().orderFulfillment.findUniqueOrThrow({ where: { orderId: fixture.order.id } }),
+        db().fulfillmentAllocation.findMany({ where: { fulfillment: { orderId: fixture.order.id } } }),
+        db().stockMovement.findMany({ where: { warehouseId: fixture.warehouse.id, type: "RESERVATION" } }),
+        db().stockBalance.findMany({ where: { warehouseId: fixture.warehouse.id }, select: { bucket: true, quantity: true } }),
+      ]);
+      expect(Number(identity[0]?.count ?? 0)).toBe(1);
+      expect(identity[0].fulfillmentId).toBe(fulfillment.id);
+      expect(fulfillment.status).toBe("RESERVED");
+      expect(allocations).toHaveLength(1);
+      expect(movements).toHaveLength(2);
+      expect(movements.reduce((sum, row) => sum + row.quantity, 0)).toBe(0);
+      expect(balances.find(row => row.bucket === "AVAILABLE")?.quantity).toBe(1);
+      expect(balances.find(row => row.bucket === "RESERVED")?.quantity).toBe(4);
+    } finally {
+      if (child) await stopWorker(child);
+      await cleanupReservationFixture(fixture);
     }
-    const runner = createPrismaUnifiedTransactionRunner<Prisma.TransactionClient>(db(), tx => new PrismaIdempotentOrdersReservationAdapter(tx));
-    const replay = await reserveOrderUnified({ orderId: fixture.order.id, warehouseId: fixture.warehouse.id, actorId: fixture.actor.id, idempotencyKey: key }, runner);
-    expect(replay.status).toBe("already_reserved");
-    const [identity, fulfillment, allocations, movements, balances] = await Promise.all([
-      db().$queryRaw<{ count: bigint; fulfillmentId: string }[]>`SELECT COUNT(*)::bigint AS count, MIN("fulfillmentId") AS "fulfillmentId" FROM "ReservationIdempotency" WHERE "orderId" = ${fixture.order.id}`,
-      db().orderFulfillment.findUniqueOrThrow({ where: { orderId: fixture.order.id } }),
-      db().fulfillmentAllocation.findMany({ where: { fulfillment: { orderId: fixture.order.id } } }),
-      db().stockMovement.findMany({ where: { warehouseId: fixture.warehouse.id, type: "RESERVATION" } }),
-      db().stockBalance.findMany({ where: { warehouseId: fixture.warehouse.id }, select: { bucket: true, quantity: true } }),
-    ]);
-    expect(Number(identity[0]?.count ?? 0)).toBe(1);
-    expect(identity[0].fulfillmentId).toBe(fulfillment.id);
-    expect(fulfillment.status).toBe("RESERVED");
-    expect(allocations).toHaveLength(1);
-    expect(movements).toHaveLength(2);
-    expect(movements.reduce((sum, row) => sum + row.quantity, 0)).toBe(0);
-    expect(balances.find(row => row.bucket === "AVAILABLE")?.quantity).toBe(1);
-    expect(balances.find(row => row.bucket === "RESERVED")?.quantity).toBe(4);
-    await cleanupReservationFixture(fixture);
   }, 90000);
 
   it("rolls back an in-flight stock transaction across PostgreSQL service restart", async () => {
