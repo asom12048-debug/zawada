@@ -27,6 +27,10 @@
 
 لا تضع أي قيمة سرية داخل الملفات أو المحادثات.
 
+## إذا كان المستودع مربوطاً بـ Workers Builds
+افصله من لوحة Cloudflare: Workers ثم zawada ثم Settings ثم Builds ثم Disconnect.
+إعداداته الافتراضية لا تبني هذا المشروع، وإبقاؤه يعني محاولة نشر مع كل دفع للكود. النشر يتم من GitHub Actions فقط.
+
 ## النشر
 Actions ثم "Deploy to Cloudflare" ثم Run workflow من `main`. في أول مرة فعّل `run_migrations`.
 **خذ نسخة احتياطية قبل أي migration على قاعدة فيها بيانات.**
