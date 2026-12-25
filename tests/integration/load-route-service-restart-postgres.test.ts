@@ -28,7 +28,7 @@ vi.mock("@/lib/prisma", () => ({
               const original = Reflect.get(model, operation, modelReceiver);
               if (operation !== "createMany") return original;
               return async (...args: any[]) => {
-                const result = await Reflect.apply(original, model, args);
+                await Reflect.apply(original, model, args);
                 await new Promise<void>(resolve => {
                   loadState.release = resolve;
                   loadState.onPaused?.();
@@ -139,10 +139,12 @@ function call(handler: typeof reserve, orderId: string, body: object) {
       await restartPostgresAndReconnect();
       loadState.pause = false;
       loadState.release?.();
+      let responseTimer: NodeJS.Timeout;
       const failedResponse = await Promise.race([
         interrupted,
-        new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Interrupted LOAD request did not settle after PostgreSQL restart")), 20000)),
+        new Promise<never>((_, reject) => { responseTimer = setTimeout(() => reject(new Error("Interrupted LOAD request did not settle after PostgreSQL restart")), 20000); }),
       ]);
+      clearTimeout(responseTimer!);
       expect(failedResponse.status).not.toBe(200);
       loadState.onPaused = undefined;
       loadState.release = undefined;
