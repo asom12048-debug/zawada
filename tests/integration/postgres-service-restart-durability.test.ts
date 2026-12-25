@@ -32,15 +32,22 @@ async function startWorker(workerPath: string, args: string[], expected: "prepar
     env: { ...process.env, [commitVariable]: expected === "committed" ? "true" : "false" },
   });
   let checkpointTimer: NodeJS.Timeout;
-  const message = await Promise.race([
-    new Promise<{ type: string; message?: string }>((resolve, reject) => {
-      child.once("message", value => resolve(value as { type: string; message?: string }));
-      child.once("error", reject);
-      child.once("exit", (code, signal) => reject(new Error("Fault worker exited before checkpoint: " + code + "/" + signal)));
-    }),
-    new Promise<never>((_, reject) => { checkpointTimer = setTimeout(() => reject(new Error("Fault worker checkpoint timed out")), 15000); }),
-  ]);
-  clearTimeout(checkpointTimer!);
+  let message: { type: string; message?: string };
+  try {
+    message = await Promise.race([
+      new Promise<{ type: string; message?: string }>((resolve, reject) => {
+        child.once("message", value => resolve(value as { type: string; message?: string }));
+        child.once("error", reject);
+        child.once("exit", (code, signal) => reject(new Error("Fault worker exited before checkpoint: " + code + "/" + signal)));
+      }),
+      new Promise<never>((_, reject) => { checkpointTimer = setTimeout(() => reject(new Error("Fault worker checkpoint timed out")), 15000); }),
+    ]);
+  } catch (error) {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    throw error;
+  } finally {
+    clearTimeout(checkpointTimer!);
+  }
   if (message.type !== expected) {
     child.kill("SIGKILL");
     throw new Error("Fault worker checkpoint failed: " + (message.message ?? message.type));
@@ -121,7 +128,7 @@ async function createDeliveryFixture(amount: number) {
     expect(await db().stockMovement.count({ where: { idempotencyKey: key } })).toBe(0);
   }, 60000);
 
-  it("keeps a committed delivery and its cash ledger durable across PostgreSQL service restart", async () => {
+  it("keeps a committed stock balance and its movement durable across PostgreSQL service restart", async () => {\n    const tag = randomUUID();\n    const supplier = await db().supplier.create({ data: { name: tag } });\n    const product = await db().product.create({ data: { sku: tag, name: "Committed restart stock fixture", category: "Test", unitSize: "Unit", supplierId: supplier.id, wholesalePrice: 1 } });\n    const warehouse = await db().warehouse.create({ data: { code: tag, name: "Committed restart warehouse", city: "Test" } });\n    const location = await db().warehouseLocation.create({ data: { warehouseId: warehouse.id, code: "COMMIT", name: "Committed fixture", type: "STORAGE" } });\n    const admin = await db().user.create({ data: { role: "ADMIN", name: "Committed restart admin", email: `committed-admin-${tag}@test.invalid`, passwordHash: "fixture-only" } });\n    const balance = await db().stockBalance.create({ data: { warehouseId: warehouse.id, locationId: location.id, productId: product.id, bucket: "AVAILABLE", quantity: 10 } });\n    const key = randomUUID();\n    const child = await startWorker(stockWorker, ["stock", balance.id, admin.id, "4", key], "committed", "CRASH_WORKER_COMMIT");\n    try {\n      await restartPostgresAndReconnect();\n    } finally {\n      await stopWorker(child);\n    }\n    const [final, movements] = await Promise.all([\n      db().stockBalance.findUniqueOrThrow({ where: { id: balance.id } }),\n      db().stockMovement.findMany({ where: { idempotencyKey: key } }),\n    ]);\n    expect(final.quantity).toBe(6);\n    expect(final.version).toBe(balance.version + 1);\n    expect(movements).toHaveLength(1);\n    expect(movements[0].quantity.toString()).toBe("-4");\n    expect(movements[0].balanceBefore.toString()).toBe("10");\n    expect(movements[0].balanceAfter.toString()).toBe("6");\n  }, 60000);\n\n  it("keeps a committed delivery and its cash ledger durable across PostgreSQL service restart", async () => {
     const amount = 91.25;
     const { driver, shift, order } = await createDeliveryFixture(amount);
     const key = randomUUID();
