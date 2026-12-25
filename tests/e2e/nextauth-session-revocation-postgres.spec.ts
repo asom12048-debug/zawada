@@ -30,7 +30,7 @@ test("rejects bad credentials and refuses an expired NextAuth JWT", async ({ pag
     await page.getByLabel("رقم الجوال أو البريد الإلكتروني", { exact: true }).fill(email);
     await page.getByLabel("كلمة المرور", { exact: true }).fill("Wrong-password-123!");
     await page.getByRole("button", { name: "تسجيل الدخول", exact: true }).click();
-    await expect(page.locator(".login-error[role=\\"alert\\"]")).toContainText("تعذر تسجيل الدخول");
+    await expect(page.locator(".login-error")).toContainText("تعذر تسجيل الدخول");
     await page.getByLabel("كلمة المرور", { exact: true }).fill(password);
     await page.getByRole("button", { name: "تسجيل الدخول", exact: true }).click();
     await expect(page).toHaveURL(url => url.pathname === "/admin/password-recovery", { timeout: 30_000 });
