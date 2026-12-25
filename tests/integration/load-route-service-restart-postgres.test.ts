@@ -74,7 +74,7 @@ function handleExpectedPostgresRestartError(error: Error) {
   if (code === "57P01" || error.message.includes("terminating connection due to administrator command")) return;
   throw error;
 }
-process.on("uncaughtException", handleExpectedPostgresRestartError);
+if (enabled) process.on("uncaughtException", handleExpectedPostgresRestartError);
 
 async function waitForPostgres() {
   for (let attempt = 0; attempt < 30; attempt++) {
@@ -109,7 +109,7 @@ function call(handler: typeof reserve, orderId: string, body: object) {
 
 (enabled ? describe : describe.skip)("Production LOAD route transaction interrupted by PostgreSQL service restart", () => {
   afterAll(async () => {
-    process.off("uncaughtException", handleExpectedPostgresRestartError);
+    if (enabled) process.off("uncaughtException", handleExpectedPostgresRestartError);
     await routeDatabase?.$disconnect().catch(() => undefined);
     await database?.$disconnect();
   });
