@@ -37,7 +37,10 @@
     "test:e2e:install": "playwright install chromium",
     "test:e2e:ui": "playwright test --ui",
     "test:visual": "playwright test tests/e2e/visual-regression.spec.ts",
-    "test:visual:update": "playwright test tests/e2e/visual-regression.spec.ts --update-snapshots"
+    "test:visual:update": "playwright test tests/e2e/visual-regression.spec.ts --update-snapshots",
+    "cf:build": "node scripts/cloudflare-build.mjs",
+    "cf:preview": "npm run cf:build && wrangler dev",
+    "cf:deploy": "npm run cf:build && wrangler deploy"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7",
@@ -54,6 +57,7 @@
   },
   "devDependencies": {
     "@eslint/eslintrc": "3.3.1",
+    "@opennextjs/cloudflare": "1.21.2",
     "@playwright/test": "^1.66.0",
     "@types/node": "24.10.1",
     "@types/pg": "8.15.6",
@@ -70,7 +74,8 @@
     "tsx": "4.20.6",
     "typescript": "5.9.3",
     "vite-tsconfig-paths": "5.1.4",
-    "vitest": "3.2.4"
+    "vitest": "3.2.4",
+    "wrangler": "4.177.0"
   },
   "type": "module",
   "overrides": {

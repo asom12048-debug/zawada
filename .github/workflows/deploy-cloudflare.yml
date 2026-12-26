@@ -1,0 +1,66 @@
+name: Deploy to Cloudflare
+
+# Manual only: nothing is deployed by pushing or merging.
+on:
+  workflow_dispatch:
+    inputs:
+      run_migrations:
+        description: Apply database migrations before deploying
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-cloudflare
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Refuse to deploy from a branch other than main
+        run: test "$GITHUB_REF" = "refs/heads/main"
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: npm ci --no-audit --no-fund
+      - name: Apply database migrations
+        if: inputs.run_migrations
+        env:
+          ZAWADA_MIGRATION_DATABASE_URL: ${{ secrets.ZAWADA_MIGRATION_DATABASE_URL }}
+        run: npm run db:deploy
+      - name: Build
+        env:
+          # Placeholders for the build only; runtime values come from Cloudflare.
+          DATABASE_URL: postgresql://build:build@localhost:5432/zawada_build
+          AUTH_SECRET: build-only-placeholder-not-used-at-runtime
+        run: npm run cf:build
+      - name: Deploy
+        env:
+          HYPERDRIVE_ID: ${{ vars.HYPERDRIVE_ID }}
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          test -n "$HYPERDRIVE_ID" && test -n "$APP_URL"
+          sed -i "s/REPLACE_WITH_HYPERDRIVE_ID/$HYPERDRIVE_ID/" wrangler.jsonc
+          npx wrangler deploy --var "NEXTAUTH_URL:$APP_URL"
+      - name: Set runtime secrets
+        env:
+          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+          REST_URL: ${{ secrets.DISTRIBUTED_RATE_LIMIT_REST_URL }}
+          REST_TOKEN: ${{ secrets.DISTRIBUTED_RATE_LIMIT_REST_TOKEN }}
+        run: |
+          test -n "$AUTH_SECRET" && test -n "$REST_URL" && test -n "$REST_TOKEN"
+          jq -n '{AUTH_SECRET: env.AUTH_SECRET, NEXTAUTH_SECRET: env.AUTH_SECRET, DISTRIBUTED_RATE_LIMIT_REST_URL: env.REST_URL, DISTRIBUTED_RATE_LIMIT_REST_TOKEN: env.REST_TOKEN}' | npx wrangler secret bulk
+      - name: Check the live site
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 5 "$APP_URL/api/health"

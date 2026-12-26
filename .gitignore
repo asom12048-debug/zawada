@@ -9,3 +9,7 @@ npm-cache-offline.tgz
 npm-cache-offline.sha256
 coverage/
 tsconfig.tsbuildinfo
+.open-next/
+.wrangler/
+.cloudflare/
+.dev.vars
